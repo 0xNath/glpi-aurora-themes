@@ -532,5 +532,94 @@ $sortBadPost = $validPost + ['default_list_sort' => 'sql_injection'];
 $sortBad = ConfigForm::validate($sortBadPost, [1, 4]);
 assertTrue(count($sortBad['errors']) >= 1, 'Unknown default_list_sort must be rejected');
 
+// 12. WCAG 2.1 contrast audit across all palettes (prevents grey-on-grey regressions in GLPI 11/12)
+$wcagLuminance = static function (string $hex): float {
+    $channels = [
+        hexdec(substr($hex, 1, 2)) / 255.0,
+        hexdec(substr($hex, 3, 2)) / 255.0,
+        hexdec(substr($hex, 5, 2)) / 255.0,
+    ];
+    $lin = array_map(static fn(float $c): float => $c <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4, $channels);
+    return 0.2126 * $lin[0] + 0.7152 * $lin[1] + 0.0722 * $lin[2];
+};
+$wcagRatio = static function (string $hexA, string $hexB) use ($wcagLuminance): float {
+    $l1 = $wcagLuminance($hexA);
+    $l2 = $wcagLuminance($hexB);
+    return (max($l1, $l2) + 0.05) / (min($l1, $l2) + 0.05);
+};
+$parseHexVars = static function (string $css): array {
+    $vars = [];
+    if (preg_match_all('/(--[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})\b/', $css, $m, PREG_SET_ORDER)) {
+        foreach ($m as $row) {
+            $vars[$row[1]] = strtolower($row[2]);
+        }
+    }
+    return $vars;
+};
+
+foreach ($staticPalettes as $id => $meta) {
+    $scss = (string) file_get_contents($palettesDir . '/' . $meta['file']);
+    $v = $parseHexVars($scss);
+
+    assertTrue(isset($v['--tblr-dark'], $v['--tblr-light']), "{$id} must define --tblr-dark and --tblr-light for GLPI 11/12 gray scale");
+    assertTrue(isset($v['--glpi-tabs-bg'], $v['--glpi-timeline-fup-bg']), "{$id} must define GLPI tabs and timeline tokens");
+
+    $surface = $v['--tblr-bg-surface'] ?? '#000000';
+    $bodyFg = $v['--tblr-body-color'] ?? '#000000';
+    $secondaryFg = $v['--tblr-secondary'] ?? '#000000';
+    $mutedFg = $v['--tblr-muted'] ?? '#000000';
+    $linkFg = $v['--tblr-link-color'] ?? '#000000';
+    $menuBg = $v['--glpi-mainmenu-bg'] ?? '#000000';
+    $menuFg = $v['--glpi-mainmenu-fg'] ?? '#000000';
+
+    assertTrue($wcagRatio($bodyFg, $surface) >= 7.0, "{$id}: body-color ({$bodyFg}) vs bg-surface ({$surface}) must be >= 7.0:1 (got " . round($wcagRatio($bodyFg, $surface), 2) . ')');
+    assertTrue($wcagRatio($secondaryFg, $surface) >= 5.0, "{$id}: --tblr-secondary ({$secondaryFg}) vs bg-surface ({$surface}) must be >= 5.0:1 for GLPI icons/headers (got " . round($wcagRatio($secondaryFg, $surface), 2) . ')');
+    assertTrue($wcagRatio($mutedFg, $surface) >= 4.5, "{$id}: --tblr-muted ({$mutedFg}) vs bg-surface ({$surface}) must be >= 4.5:1 WCAG AA (got " . round($wcagRatio($mutedFg, $surface), 2) . ')');
+    assertTrue($wcagRatio($linkFg, $surface) >= 4.5, "{$id}: --tblr-link-color ({$linkFg}) vs bg-surface ({$surface}) must be >= 4.5:1 WCAG AA (got " . round($wcagRatio($linkFg, $surface), 2) . ')');
+    assertTrue($wcagRatio($menuFg, $menuBg) >= 6.0, "{$id}: mainmenu-fg ({$menuFg}) vs mainmenu-bg ({$menuBg}) must be >= 6.0:1 (got " . round($wcagRatio($menuFg, $menuBg), 2) . ')');
+
+    $thBg = $v['--aurora-th-bg'] ?? '#000000';
+    $thFg = $v['--aurora-th-fg'] ?? '#000000';
+    $iconFg = $v['--aurora-icon-fg'] ?? '#000000';
+    assertTrue($wcagRatio($thFg, $thBg) >= 7.0, "{$id}: table header ({$thFg}) vs ({$thBg}) must be >= 7.0:1 (got " . round($wcagRatio($thFg, $thBg), 2) . ')');
+    assertTrue($wcagRatio($iconFg, $surface) >= 6.0, "{$id}: toolbar icons ({$iconFg}) vs surface ({$surface}) must be >= 6.0:1 (got " . round($wcagRatio($iconFg, $surface), 2) . ')');
+}
+
+// Verify generated Company Brand SCSS (dark & light) also meet WCAG AA+ contrast
+foreach (['company-dark' => $darkScss, 'company-light' => $lightScss] as $label => $genScss) {
+    $v = $parseHexVars($genScss);
+    $surface = $v['--tblr-bg-surface'] ?? '#000000';
+    assertTrue($wcagRatio($v['--tblr-secondary'] ?? '#000000', $surface) >= 5.0, "{$label}: --tblr-secondary must be >= 5.0:1");
+    assertTrue($wcagRatio($v['--tblr-muted'] ?? '#000000', $surface) >= 4.5, "{$label}: --tblr-muted must be >= 4.5:1");
+    assertTrue($wcagRatio($v['--aurora-th-fg'] ?? '#000000', $v['--aurora-th-bg'] ?? '#000000') >= 7.0, "{$label}: table header contrast must be >= 7.0:1");
+}
+
+// 13. Regression guards for joined corners (.btn-group, .input-group, .tab-content, .timeline-content)
+$designCss = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-design.css');
+assertTrue(
+    !preg_match('/\.btn-primary\s*\{[^}]*\bborder-radius\s*:/s', $designCss),
+    'aurora-design.css must not hardcode border-radius on .btn-primary (breaks .btn-group split buttons)'
+);
+assertTrue(
+    !preg_match('/\.select2-selection--single[^{]*\{[^}]*\bborder-radius\s*:/s', $designCss),
+    'aurora-design.css must not hardcode border-radius on .select2-selection--single (breaks .input-group)'
+);
+assertTrue(
+    !preg_match('/\]\s*\.card\s*\{[^}]*\bborder-radius\s*:/s', $designCss),
+    'aurora-design.css must use --tblr-card-border-radius instead of hardcoding border-radius on .card (breaks .tab-content)'
+);
+assertTrue(
+    str_contains($designCss, '.timeline-content:not(.t-right)') && str_contains($designCss, '.timeline-content.t-right'),
+    'aurora-design.css must preserve squared speech-bubble arrow corners on .timeline-content'
+);
+assertTrue(
+    !preg_match('/\.global-search\s+\.input-group\s*[,{]/', $designCss),
+    'aurora-design.css must not wrap .global-search .input-group with a duplicate outer border'
+);
+assertTrue(
+    str_contains($designCss, '.select2-selection__choice__remove') && str_contains($designCss, '.accordion-button::after') && str_contains($designCss, '.fileupload .dropzone'),
+    'aurora-design.css must fix Select2 remove button, dark accordion chevron, and fileupload dropzone'
+);
+
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

@@ -1,0 +1,572 @@
+/*
+ * Aurora Themes for GLPI 11 & 12 — Modern UI/UX Redesign & High-Contrast Polish
+ *
+ * Scoped strictly to active Aurora palettes (:root[data-glpi-theme^="aurora-"]).
+ * Upgrades typography, tabular numbers, table legibility, search toolbars,
+ * translucent topbar, modern sidebar pills, cards, tabs, forms, Select2, and
+ * ITIL ticket timelines — while guaranteeing WCAG AA+ contrast on every surface.
+ */
+
+:root[data-glpi-theme^="aurora-"] {
+  --aurora-font-sans: "Inter Variable", "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --aurora-font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --tblr-font-sans-serif: var(--aurora-font-sans);
+  --tblr-body-font-family: var(--aurora-font-sans);
+  --tblr-font-monospace: var(--aurora-font-mono);
+  --tblr-border-radius: 0.5rem;
+  --bs-border-radius: 0.5rem;
+  --tblr-border-radius-lg: 0.75rem;
+  --bs-border-radius-lg: 0.75rem;
+  --tblr-card-border-radius: 0.75rem;
+  --bs-card-border-radius: 0.75rem;
+}
+
+/* ==========================================================================
+   1. Typography & Global Surface Polish
+   ========================================================================== */
+:root[data-glpi-theme^="aurora-"] body {
+  background-color: var(--tblr-body-bg);
+  color: var(--tblr-body-color);
+  font-family: var(--aurora-font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  line-height: 1.48;
+}
+
+:root[data-glpi-theme^="aurora-"] h1,
+:root[data-glpi-theme^="aurora-"] h2,
+:root[data-glpi-theme^="aurora-"] h3,
+:root[data-glpi-theme^="aurora-"] h4,
+:root[data-glpi-theme^="aurora-"] .card-title {
+  color: var(--tblr-heading-color);
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+
+:root[data-glpi-theme^="aurora-"] code,
+:root[data-glpi-theme^="aurora-"] pre,
+:root[data-glpi-theme^="aurora-"] .font-monospace {
+  font-family: var(--aurora-font-mono);
+}
+
+:root[data-glpi-theme^="aurora-"] a {
+  color: var(--tblr-link-color);
+  text-underline-offset: 2px;
+}
+
+:root[data-glpi-theme^="aurora-"] a:hover {
+  color: var(--tblr-link-hover-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .text-muted,
+:root[data-glpi-theme^="aurora-"] .text-secondary,
+:root[data-glpi-theme^="aurora-"] .form-hint,
+:root[data-glpi-theme^="aurora-"] .form-text {
+  color: var(--tblr-muted) !important;
+}
+
+/* ==========================================================================
+   2. Topbar & Global Search (Translucent Glass + Crisp Icons)
+   ========================================================================== */
+:root[data-glpi-theme^="aurora-"] header.navbar,
+:root[data-glpi-theme^="aurora-"] .topbar {
+  background-color: color-mix(in srgb, var(--tblr-bg-surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--tblr-border-color);
+  box-shadow: 0 1px 0 var(--tblr-border-color-translucent);
+}
+
+:root[data-glpi-theme^="aurora-"] header.navbar .btn,
+:root[data-glpi-theme^="aurora-"] .topbar .btn,
+:root[data-glpi-theme^="aurora-"] .topbar .nav-link,
+:root[data-glpi-theme^="aurora-"] .breadcrumb-item,
+:root[data-glpi-theme^="aurora-"] .breadcrumb-item a {
+  color: var(--aurora-icon-fg);
+}
+
+:root[data-glpi-theme^="aurora-"] .global-search input,
+:root[data-glpi-theme^="aurora-"] header.navbar input[type="search"],
+:root[data-glpi-theme^="aurora-"] header.navbar input[type="text"] {
+  background-color: var(--glpi-search-bg, var(--tblr-input-bg));
+  color: var(--glpi-search-fg, var(--tblr-body-color));
+  border-color: var(--glpi-search-border-color, var(--tblr-input-border-color));
+}
+
+:root[data-glpi-theme^="aurora-"] .global-search .input-group-text,
+:root[data-glpi-theme^="aurora-"] .global-search .btn,
+:root[data-glpi-theme^="aurora-"] .input-group-text {
+  background-color: var(--tblr-bg-surface-secondary);
+  color: var(--aurora-icon-fg);
+  border-color: var(--tblr-input-border-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .global-search input::placeholder,
+:root[data-glpi-theme^="aurora-"] .form-control::placeholder {
+  color: var(--tblr-muted);
+  opacity: 0.9;
+}
+
+/* ==========================================================================
+   3. Sidebar & Vertical Navigation (Modern Pill Links + Glowing Active Bar)
+   ========================================================================== */
+:root[data-glpi-theme^="aurora-"] .navbar-vertical,
+:root[data-glpi-theme^="aurora-"] aside.navbar {
+  background-color: var(--glpi-mainmenu-bg);
+  color: var(--glpi-mainmenu-fg);
+  border-right: 1px solid var(--tblr-border-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .navbar-vertical .nav-link,
+:root[data-glpi-theme^="aurora-"] aside.navbar .nav-link {
+  color: var(--glpi-mainmenu-fg);
+  border-radius: 0.55rem;
+  margin-inline: 0.35rem;
+  font-weight: 500;
+}
+
+:root[data-glpi-theme^="aurora-"] .navbar-vertical .nav-link:hover,
+:root[data-glpi-theme^="aurora-"] aside.navbar .nav-link:hover {
+  background-color: var(--aurora-hover-bg);
+  color: var(--tblr-heading-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .navbar-vertical .nav-link.active,
+:root[data-glpi-theme^="aurora-"] .navbar-vertical .nav-item.active > .nav-link,
+:root[data-glpi-theme^="aurora-"] aside.navbar .nav-link.active {
+  background-color: var(--glpi-mainmenu-active-bg);
+  color: var(--glpi-mainmenu-active-fg);
+  box-shadow: inset 3px 0 0 var(--tblr-primary);
+  font-weight: 600;
+}
+
+:root[data-glpi-theme^="aurora-"] .navbar-vertical .dropdown-menu,
+:root[data-glpi-theme^="aurora-"] .navbar-collapsed #navbar-menu .dropdown-menu {
+  background-color: var(--tblr-dropdown-bg) !important;
+  color: var(--tblr-dropdown-link-color) !important;
+  border: 1px solid var(--tblr-border-color);
+  border-radius: 0.7rem;
+  box-shadow: var(--aurora-card-shadow);
+}
+
+:root[data-glpi-theme^="aurora-"] .navbar-vertical .dropdown-item {
+  color: var(--tblr-dropdown-link-color);
+  border-radius: 0.45rem;
+}
+
+:root[data-glpi-theme^="aurora-"] .navbar-vertical .dropdown-item:hover,
+:root[data-glpi-theme^="aurora-"] .navbar-vertical .dropdown-item.active {
+  background-color: var(--tblr-dropdown-link-hover-bg);
+  color: var(--tblr-dropdown-link-hover-color);
+}
+
+/* ==========================================================================
+   4. Ghost, Icon & Toolbar Buttons (Fixes Dark-on-Dark GLPI Icons Completely)
+   ========================================================================== */
+:root[data-glpi-theme^="aurora-"] .btn-ghost-secondary,
+:root[data-glpi-theme^="aurora-"] .btn-icon,
+:root[data-glpi-theme^="aurora-"] .btn-outline-secondary,
+:root[data-glpi-theme^="aurora-"] .search_page .search-header .search-controls .btn,
+:root[data-glpi-theme^="aurora-"] .dashboard .toolbar .btn,
+:root[data-glpi-theme^="aurora-"] .dashboard-header .btn {
+  color: var(--aurora-icon-fg);
+}
+
+:root[data-glpi-theme^="aurora-"] .btn-ghost-secondary:hover,
+:root[data-glpi-theme^="aurora-"] .btn-ghost-secondary:focus-visible,
+:root[data-glpi-theme^="aurora-"] .btn-icon:hover,
+:root[data-glpi-theme^="aurora-"] .btn-icon:focus-visible,
+:root[data-glpi-theme^="aurora-"] .search_page .search-header .search-controls .btn:hover {
+  background-color: var(--aurora-hover-bg);
+  color: var(--tblr-heading-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .btn-outline-secondary {
+  border-color: var(--tblr-border-color);
+  background-color: transparent;
+}
+
+:root[data-glpi-theme^="aurora-"] .btn-outline-secondary:hover {
+  background-color: var(--tblr-bg-surface-tertiary);
+  border-color: var(--tblr-primary);
+  color: var(--tblr-heading-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .btn-primary {
+  background-color: var(--tblr-primary);
+  border-color: var(--tblr-primary);
+  color: var(--tblr-primary-fg);
+  font-weight: 600;
+}
+
+:root[data-glpi-theme^="aurora-"] .btn-primary:hover,
+:root[data-glpi-theme^="aurora-"] .btn-primary:focus-visible {
+  filter: brightness(1.07);
+  box-shadow: 0 4px 16px var(--aurora-glow);
+  color: var(--tblr-primary-fg);
+}
+
+/* Search toolbar active filter & sort pills */
+:root[data-glpi-theme^="aurora-"] .search_page .search-container .search-card .search-header {
+  background-color: var(--tblr-bg-surface);
+  border-bottom: 1px solid var(--tblr-border-color);
+  padding-inline: 0.75rem;
+}
+
+:root[data-glpi-theme^="aurora-"] .search_page .search-container .search-card .search-header .search-controls .btn-active-search {
+  background-color: rgba(var(--tblr-success-rgb), 0.18);
+  color: var(--tblr-success);
+  border: 1px solid rgba(var(--tblr-success-rgb), 0.35);
+  font-weight: 600;
+}
+
+:root[data-glpi-theme^="aurora-"] .search_page .search-container .search-card .search-header .search-controls .btn-active-sort {
+  background-color: rgba(var(--tblr-primary-rgb), 0.18);
+  color: var(--tblr-heading-color);
+  border: 1px solid rgba(var(--tblr-primary-rgb), 0.4);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   5. Tables & Search Results (Crisp Headers, Tabular Numbers, Breathing Room)
+   ========================================================================== */
+:root[data-glpi-theme^="aurora-"] table.table,
+:root[data-glpi-theme^="aurora-"] table.search-results {
+  --tblr-table-bg: transparent;
+  color: var(--tblr-table-color);
+  border-color: var(--tblr-table-border-color);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-glpi-theme^="aurora-"] table.table thead th,
+:root[data-glpi-theme^="aurora-"] table.search-results thead th {
+  background-color: var(--aurora-th-bg) !important;
+  color: var(--aurora-th-fg) !important;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  padding: 0.65rem 0.65rem;
+  border-top-color: var(--tblr-border-color);
+  border-bottom: 1px solid var(--tblr-border-color);
+}
+
+:root[data-glpi-theme^="aurora-"] table.table thead th a,
+:root[data-glpi-theme^="aurora-"] table.search-results thead th a,
+:root[data-glpi-theme^="aurora-"] table.table thead th i,
+:root[data-glpi-theme^="aurora-"] table.search-results thead th i {
+  color: var(--aurora-th-fg) !important;
+}
+
+:root[data-glpi-theme^="aurora-"] table.table thead th a:hover,
+:root[data-glpi-theme^="aurora-"] table.search-results thead th a:hover {
+  color: var(--tblr-primary) !important;
+}
+
+:root[data-glpi-theme^="aurora-"] table.table tbody td,
+:root[data-glpi-theme^="aurora-"] table.search-results tbody td {
+  color: var(--tblr-body-color);
+  border-bottom-color: var(--tblr-table-border-color);
+  padding: 0.55rem 0.65rem;
+  vertical-align: middle;
+}
+
+:root[data-glpi-theme^="aurora-"] table.search-results {
+  font-size: 0.84rem;
+}
+
+:root[data-glpi-theme^="aurora-"] table.table tbody tr:hover > *,
+:root[data-glpi-theme^="aurora-"] table.search-results tbody tr:hover > * {
+  background-color: var(--tblr-table-hover-bg);
+}
+
+:root[data-glpi-theme^="aurora-"] table.table-striped > tbody > tr:nth-of-type(odd) > * {
+  background-color: var(--tblr-table-striped-bg);
+}
+
+/* ==========================================================================
+   6. Cards, Modals, Dropdowns, Tabs & Form Controls
+   ========================================================================== */
+:root[data-glpi-theme^="aurora-"] .card {
+  background-color: var(--tblr-card-bg);
+  color: var(--tblr-body-color);
+  border: 1px solid var(--tblr-border-color);
+  box-shadow: var(--aurora-card-shadow);
+}
+
+:root[data-glpi-theme^="aurora-"] .card.tab-content,
+:root[data-glpi-theme^="aurora-"] .tab-content {
+  border-top-left-radius: 0;
+}
+
+:root[data-glpi-theme^="aurora-"] .card-header,
+:root[data-glpi-theme^="aurora-"] .card-footer,
+:root[data-glpi-theme^="aurora-"] .modal-header,
+:root[data-glpi-theme^="aurora-"] .modal-footer {
+  border-color: var(--tblr-border-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .modal-content,
+:root[data-glpi-theme^="aurora-"] .dropdown-menu,
+:root[data-glpi-theme^="aurora-"] .offcanvas,
+:root[data-glpi-theme^="aurora-"] .popover {
+  background-color: var(--tblr-dropdown-bg);
+  color: var(--tblr-body-color);
+  border: 1px solid var(--tblr-border-color);
+  border-radius: 0.75rem;
+  box-shadow: var(--aurora-card-shadow);
+}
+
+:root[data-glpi-theme^="aurora-"] .dropdown-item {
+  color: var(--tblr-dropdown-link-color);
+  border-radius: 0.45rem;
+}
+
+:root[data-glpi-theme^="aurora-"] .dropdown-item:hover,
+:root[data-glpi-theme^="aurora-"] .dropdown-item:focus {
+  background-color: var(--tblr-dropdown-link-hover-bg);
+  color: var(--tblr-dropdown-link-hover-color);
+}
+
+/* Tabs (horizontal & GLPI vertical item tabs) */
+:root[data-glpi-theme^="aurora-"] .nav-tabs,
+:root[data-glpi-theme^="aurora-"] .navigationheader {
+  border-color: var(--glpi-tabs-border-color, var(--tblr-border-color));
+}
+
+:root[data-glpi-theme^="aurora-"] .nav-tabs .nav-link {
+  color: var(--glpi-tabs-fg, var(--tblr-secondary));
+  font-weight: 500;
+}
+
+:root[data-glpi-theme^="aurora-"] .nav-tabs .nav-link:hover {
+  color: var(--tblr-heading-color);
+  background-color: var(--aurora-hover-bg);
+}
+
+:root[data-glpi-theme^="aurora-"] .nav-tabs:not(#tabspanel) .nav-link.active {
+  background-color: var(--glpi-tabs-active-bg, var(--tblr-bg-surface));
+  color: var(--glpi-tabs-active-fg, var(--tblr-heading-color));
+  border-color: var(--tblr-border-color);
+  border-bottom-color: var(--glpi-tabs-active-border-color, var(--tblr-primary));
+  font-weight: 600;
+}
+
+/* Inputs, Select2 & checkboxes (preserve Bootstrap/GLPI .input-group joined radii) */
+:root[data-glpi-theme^="aurora-"] .form-control,
+:root[data-glpi-theme^="aurora-"] .form-select,
+:root[data-glpi-theme^="aurora-"] .select2-container--default .select2-selection--single,
+:root[data-glpi-theme^="aurora-"] .select2-container--default .select2-selection--multiple,
+:root[data-glpi-theme^="aurora-"] .select2-dropdown,
+:root[data-glpi-theme^="aurora-"] .select2-search__field {
+  background-color: var(--tblr-input-bg);
+  color: var(--tblr-body-color);
+  border-color: var(--tblr-input-border-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .select2-container--default .select2-selection--single .select2-selection__rendered,
+:root[data-glpi-theme^="aurora-"] .select2-container--default .select2-results__option {
+  color: var(--tblr-body-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .select2-container--default .select2-selection--single .select2-selection__clear,
+:root[data-glpi-theme^="aurora-"] .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+  color: var(--aurora-icon-fg) !important;
+}
+
+:root[data-glpi-theme^="aurora-"] .select2-container--default .select2-selection--single .select2-selection__clear:hover,
+:root[data-glpi-theme^="aurora-"] .select2-container--default .select2-selection--multiple .select2-selection__choice__remove:hover {
+  color: var(--tblr-danger) !important;
+  background-color: transparent;
+}
+
+:root[data-glpi-theme^="aurora-"] .select2-container--default .select2-selection--multiple .select2-selection__choice {
+  background-color: var(--tblr-bg-surface-tertiary);
+  border-color: var(--tblr-border-color);
+  color: var(--tblr-body-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .select2-container--default .select2-results__option[aria-selected="true"] {
+  background-color: var(--aurora-hover-bg);
+  color: var(--tblr-heading-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .select2-container--default .select2-results__option--highlighted[aria-selected] {
+  background-color: var(--tblr-primary);
+  color: var(--tblr-primary-fg);
+}
+
+:root[data-glpi-theme^="aurora-"] .select2-container--default .select2-dropdown {
+  box-shadow: var(--aurora-card-shadow);
+}
+
+:root[data-glpi-theme^="aurora-"] .form-control:disabled,
+:root[data-glpi-theme^="aurora-"] .form-select:disabled,
+:root[data-glpi-theme^="aurora-"] .form-control[readonly] {
+  background-color: var(--tblr-input-disabled-bg);
+  color: var(--tblr-muted);
+}
+
+:root[data-glpi-theme^="aurora-"] .form-control:focus,
+:root[data-glpi-theme^="aurora-"] .form-select:focus {
+  border-color: var(--tblr-primary);
+  box-shadow: 0 0 0 3px var(--aurora-glow);
+}
+
+:root[data-glpi-theme^="aurora-"] .form-check-input:not(:checked) {
+  background-color: var(--tblr-input-bg);
+  border-color: var(--tblr-input-border-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .form-check-input:checked {
+  background-color: var(--tblr-primary);
+  border-color: var(--tblr-primary);
+}
+
+/* ==========================================================================
+   7. ITIL Timeline, Badges, List Groups & Scrollbars
+   ========================================================================== */
+:root[data-glpi-theme^="aurora-"] .itil-timeline .timeline-item .timeline-content {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+}
+
+/* Preserve GLPI speech-bubble arrow alignment on timeline items */
+:root[data-glpi-theme^="aurora-"] .timeline-item .timeline-content:not(.t-right) {
+  border-top-left-radius: 0 !important;
+}
+
+:root[data-glpi-theme^="aurora-"] .timeline-item .timeline-content.t-right {
+  border-top-right-radius: 0 !important;
+}
+
+:root[data-glpi-theme^="aurora-"] .badge,
+:root[data-glpi-theme^="aurora-"] .glpi-badge {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+:root[data-glpi-theme^="aurora-"] .badge:not(.itil-badge) {
+  border-radius: 999px;
+}
+
+:root[data-glpi-theme^="aurora-"] .badge.itil-badge {
+  border-radius: var(--tblr-border-radius);
+}
+
+/* Search footer, pagination, popovers & ITIL sticky footer */
+:root[data-glpi-theme^="aurora-"] .search_page .search-container .search-card .search-footer {
+  background-color: var(--tblr-bg-surface);
+  border-top: 1px solid var(--tblr-border-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .pagination .page-link {
+  background-color: var(--tblr-bg-surface);
+  border-color: var(--tblr-border-color);
+  color: var(--tblr-body-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .pagination .page-link:hover {
+  background-color: var(--aurora-hover-bg);
+  border-color: var(--tblr-primary);
+  color: var(--tblr-heading-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .pagination .page-item.active .page-link {
+  background-color: var(--tblr-primary);
+  border-color: var(--tblr-primary);
+  color: var(--tblr-primary-fg);
+  font-weight: 600;
+}
+
+:root[data-glpi-theme^="aurora-"] .itil-footer .buttons-bar {
+  border-top: 1px solid var(--tblr-border-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .search-input-popover,
+:root[data-glpi-theme^="aurora-"] .search-input-popover .popover-body {
+  background-color: var(--tblr-dropdown-bg);
+  color: var(--tblr-body-color);
+}
+
+/* Flatpickr datepicker & TinyMCE borders */
+:root[data-glpi-theme^="aurora-"] .flatpickr-calendar {
+  border: 1px solid var(--tblr-border-color);
+  border-radius: var(--tblr-border-radius-lg);
+  box-shadow: var(--aurora-card-shadow);
+}
+
+:root[data-glpi-theme^="aurora-"] .flatpickr-day.selected,
+:root[data-glpi-theme^="aurora-"] .flatpickr-day.startRange,
+:root[data-glpi-theme^="aurora-"] .flatpickr-day.endRange {
+  background: var(--tblr-primary);
+  border-color: var(--tblr-primary);
+  color: var(--tblr-primary-fg);
+}
+
+:root[data-glpi-theme^="aurora-"] .tox-tinymce {
+  border-color: var(--tblr-input-border-color) !important;
+  border-radius: var(--tblr-border-radius) !important;
+}
+
+/* Dark-theme specific fixes for GLPI hardcoded light surfaces & dark icons */
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .btn-close,
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .accordion-button::after {
+  filter: invert(1) grayscale(100%) brightness(180%);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .fileupload .dropzone,
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .fileupload_info {
+  background-color: var(--tblr-bg-surface-secondary) !important;
+  border: 2px dashed var(--tblr-border-color) !important;
+  color: var(--tblr-body-color) !important;
+  border-radius: var(--tblr-border-radius-lg);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .fileupload .dropzone:hover {
+  border-color: var(--tblr-primary) !important;
+  background-color: var(--aurora-hover-bg) !important;
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .saved-searches-panel .saved-searches-item.active,
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .saved-searches-panel .list-group-item.active {
+  background-color: var(--tblr-primary-lt) !important;
+  border-color: var(--tblr-primary) !important;
+  color: var(--tblr-heading-color) !important;
+}
+
+:root[data-glpi-theme^="aurora-"] .card-table tbody tr:last-child > * {
+  border-bottom-width: 0;
+}
+
+:root[data-glpi-theme^="aurora-"] .list-group-item {
+  background-color: var(--tblr-bg-surface);
+  color: var(--tblr-body-color);
+  border-color: var(--tblr-border-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .list-group-item-action:hover {
+  background-color: var(--aurora-hover-bg);
+  color: var(--tblr-heading-color);
+}
+
+/* Slim themed scrollbars */
+:root[data-glpi-theme^="aurora-"] {
+  scrollbar-color: var(--aurora-scrollbar-thumb) var(--aurora-scrollbar-track);
+  scrollbar-width: thin;
+}
+
+:root[data-glpi-theme^="aurora-"] ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+:root[data-glpi-theme^="aurora-"] ::-webkit-scrollbar-track {
+  background: var(--aurora-scrollbar-track);
+}
+
+:root[data-glpi-theme^="aurora-"] ::-webkit-scrollbar-thumb {
+  background: var(--aurora-scrollbar-thumb);
+  border-radius: 999px;
+}

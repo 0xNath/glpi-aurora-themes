@@ -85,6 +85,7 @@ function plugin_init_aurorathemes(): void
         'aurora-switcher.css',
     ];
     $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['aurorathemes'] = [
+        'aurora-list-sort.js',
         'aurora-switcher.js',
         'aurora-config.js',
     ];
@@ -148,6 +149,18 @@ function plugin_init_aurorathemes(): void
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
         );
 
+        $listSortJson = json_encode(
+            [
+                'defaultMode' => $config['default_list_sort'],
+                'scopes'      => [
+                    'menus'  => $config['list_sort_menus'],
+                    'cards'  => $config['list_sort_cards'],
+                    'tables' => $config['list_sort_tables'],
+                ],
+            ],
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+        );
+
         $PLUGIN_HOOKS[Hooks::ADD_HEADER_TAG]['aurorathemes'] = [
             [
                 'tag'        => 'meta',
@@ -175,6 +188,13 @@ function plugin_init_aurorathemes(): void
                 'properties' => [
                     'name'    => 'aurora-themes-resolved',
                     'content' => $resolvedJson,
+                ],
+            ],
+            [
+                'tag'        => 'meta',
+                'properties' => [
+                    'name'    => 'aurora-themes-list-sort',
+                    'content' => $listSortJson,
                 ],
             ],
         ];

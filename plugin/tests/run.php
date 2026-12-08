@@ -514,5 +514,23 @@ assertTrue(
 $extractedEmpty = WebsiteColorExtractor::analyzeDocument('<html><body>Hello</body></html>');
 assertTrue(!$extractedEmpty['ok'], 'Page with zero colors must return ok=false');
 
+// 11. Aesthetic list sorting configuration validation
+$sortValidPost = $validPost + [
+    'list_sort_submitted' => '1',
+    'default_list_sort'   => 'most_used',
+    'list_sort_menus'     => '1',
+    'list_sort_cards'     => '1',
+    'list_sort_tables'    => '',
+];
+$sortOk = ConfigForm::validate($sortValidPost, [1, 4]);
+assertSame([], $sortOk['errors'], 'Valid list sorting config must pass');
+assertSame('most_used', $sortOk['values']['default_list_sort'], 'Valid default_list_sort must be stored');
+assertSame('1', $sortOk['values']['list_sort_menus'], 'Checked menus scope must store 1');
+assertSame('0', $sortOk['values']['list_sort_tables'], 'Unchecked tables scope must store 0');
+
+$sortBadPost = $validPost + ['default_list_sort' => 'sql_injection'];
+$sortBad = ConfigForm::validate($sortBadPost, [1, 4]);
+assertTrue(count($sortBad['errors']) >= 1, 'Unknown default_list_sort must be rejected');
+
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

@@ -19,6 +19,15 @@ final class Settings
     public const CONTEXT = 'plugin:aurorathemes';
 
     /** @var array<string, string> */
+    public const LIST_SORT_MODES = [
+        'default'       => 'GLPI Default (off)',
+        'alpha_asc'     => 'Alphabetical (A -> Z)',
+        'alpha_desc'    => 'Reverse (Z -> A)',
+        'most_used'     => 'Most used first',
+        'recently_used' => 'Recently used first',
+    ];
+
+    /** @var array<string, string> */
     public const DEFAULTS = [
         'company_name'           => '',
         'company_base_mode'      => 'dark',
@@ -29,6 +38,10 @@ final class Settings
         'global_default_palette' => '',
         'profile_rules'          => '{}',
         'entity_rules'           => '{}',
+        'default_list_sort'      => 'default',
+        'list_sort_menus'        => '1',
+        'list_sort_cards'        => '1',
+        'list_sort_tables'       => '1',
     ];
 
     /** @var array<string, string>|null */
@@ -110,6 +123,9 @@ final class Settings
         $globalDefault = PaletteRegistry::isValid($raw['global_default_palette'], true)
             ? $raw['global_default_palette']
             : '';
+        $defaultListSort = array_key_exists($raw['default_list_sort'], self::LIST_SORT_MODES)
+            ? $raw['default_list_sort']
+            : 'default';
 
         return [
             'company_name'           => trim($raw['company_name']),
@@ -121,6 +137,10 @@ final class Settings
             'global_default_palette' => $globalDefault,
             'profile_rules'          => self::decodeProfileRules($raw['profile_rules']),
             'entity_rules'           => self::decodeEntityRules($raw['entity_rules']),
+            'default_list_sort'      => $defaultListSort,
+            'list_sort_menus'        => $raw['list_sort_menus'] !== '0',
+            'list_sort_cards'        => $raw['list_sort_cards'] !== '0',
+            'list_sort_tables'       => $raw['list_sort_tables'] !== '0',
         ];
     }
 

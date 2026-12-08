@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Aesthetic client-side list sorting** (`public/aurora-list-sort.js`, topbar quick-switcher,
+  and **Setup > Plugins > Aurora Themes**): purely visual ordering for GLPI navigation menus,
+  submenus, non-GridStack card grids (via pure CSS `order` with zero DOM mutations), and
+  flat non-form list tables (reversible via saved original indices). Supports **GLPI Default**,
+  **Alphabetical (A -> Z)** (natural numeric & accent-aware collation), **Reverse (Z -> A)**,
+  **Most used first**, and **Recently used first** using privacy-friendly local click counts
+  in `localStorage` (capped at 250 entries, with one-click history reset).
+- **JavaScript unit test suite** (`plugin/tests/list-sort.test.mjs`), executed by
+  `./scripts/test-all.sh` and CI.
+
 ## [1.2.0] - 2026-12-09
 
 ### Added

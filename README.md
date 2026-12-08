@@ -37,6 +37,11 @@ automatic website brand color extraction, and smooth micro-interactions for GLPI
 - **Smooth micro-interactions**: GPU-composited transitions for cards, buttons, navigation
   icons, modals, dropdowns, tables, and form focus rings, respecting
   `prefers-reduced-motion: reduce` and an individual per-user toggle.
+- **Aesthetic client-side list sorting**: optionally reorder GLPI navigation menus,
+  submenus, card grids (pure CSS `order`, zero DOM moves), and non-form list tables by
+  **Alphabetical (A -> Z)**, **Reverse (Z -> A)**, **Most used first**, or **Recently
+  used first** (tracked strictly locally in `localStorage`), configurable per user in the
+  topbar quick-switcher and 100 % reversible back to **GLPI Default**.
 
 ## Included palettes
 

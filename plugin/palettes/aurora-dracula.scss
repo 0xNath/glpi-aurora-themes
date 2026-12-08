@@ -1,84 +1,140 @@
 /* theme-name: Dracula */
-// Aurora Themes: Dracula (Dark) for GLPI 11 & 12
-// https://draculatheme.com
+// Aurora Themes: Dracula (Dark) for GLPI 11 & 12 — WCAG AA+ contrast
 $is-dark: true;
 
 :root[data-glpi-theme="aurora-dracula"] {
   color-scheme: dark;
 
-  // --- GLPI Palette Swatches (dropdown preview) ---
-  --glpi-palette-color-1: #21222c;
+  // --- GLPI Palette Swatches ---
+  --glpi-palette-color-1: #191a24;
   --glpi-palette-color-2: #282a36;
   --glpi-palette-color-3: #bd93f9;
   --glpi-palette-color-4: #ff79c6;
 
-  // --- Core Surfaces & Typography ---
-  --tblr-body-bg: #282a36;
-  --tblr-body-bg-rgb: 40, 42, 54;
+  // --- GLPI/Tabler Dark Base & Inverted Gray Scale ---
+  --tblr-dark: #1e202b;
+  --tblr-light: #f8f8f2;
+  --tblr-gray-50: #2f3241;
+  --tblr-gray-100: #1e202b;
+  --tblr-gray-200: #242633;
+  --tblr-gray-300: #2f3241;
+  --tblr-gray-400: #3a3d50;
+  --tblr-gray-500: #4c5069;
+  --tblr-gray-600: #858cb3;
+  --tblr-gray-700: #adb5d6;
+  --tblr-gray-800: #d3d7eb;
+  --tblr-gray-900: #f8f8f2;
+
+  // --- Surfaces & High-Contrast Typography ---
+  --tblr-body-bg: #1e202b;
+  --tblr-body-bg-rgb: 30, 32, 43;
   --tblr-body-color: #f8f8f2;
   --tblr-body-color-rgb: 248, 248, 242;
-  --tblr-muted: #9aa1c2;
-  --tblr-secondary-color: #d6d8e8;
   --tblr-heading-color: #ffffff;
+  --tblr-secondary: #c7cde6;
+  --tblr-secondary-rgb: 199, 205, 230;
+  --tblr-secondary-fg: #191a24;
+  --tblr-secondary-color: #c7cde6;
+  --tblr-tertiary: #adb5d6;
+  --tblr-muted: #adb5d6;
+  --tblr-muted-rgb: 173, 181, 214;
 
-  --tblr-bg-surface: #313444;
-  --tblr-bg-surface-secondary: #21222c;
-  --tblr-bg-surface-tertiary: #3b3e52;
-  --tblr-bg-surface-dark: #191a21;
-  --tblr-card-bg: #313444;
-  --tblr-modal-bg: #313444;
-  --tblr-dropdown-bg: #313444;
+  --tblr-bg-surface: #282a36;
+  --tblr-bg-surface-secondary: #21232e;
+  --tblr-bg-surface-tertiary: #323546;
+  --tblr-bg-surface-dark: #191a24;
+  --tblr-card-bg: #282a36;
+  --tblr-modal-bg: #282a36;
+  --tblr-dropdown-bg: #2c2f3e;
   --tblr-dropdown-link-color: #f8f8f2;
-  --tblr-dropdown-link-hover-bg: #44475a;
+  --tblr-dropdown-link-hover-bg: #3b3e52;
   --tblr-dropdown-link-hover-color: #ff79c6;
 
-  // --- Brand & Accent Colors ---
+  // --- Brand & Semantic Colors ---
   --tblr-primary: #bd93f9;
   --tblr-primary-rgb: 189, 147, 249;
-  --tblr-primary-fg: #191a21;
-  --tblr-primary-lt: rgba(189, 147, 249, 0.16);
-  --tblr-secondary: #44475a;
-  --tblr-secondary-rgb: 68, 71, 90;
-  --tblr-secondary-fg: #f8f8f2;
+  --tblr-primary-fg: #161720;
+  --tblr-primary-lt: rgba(189, 147, 249, 0.17);
   --tblr-link-color: #8be9fd;
   --tblr-link-color-rgb: 139, 233, 253;
   --tblr-link-hover-color: #ff79c6;
+  --tblr-badge-bg: #383b4e;
+  --tblr-badge-color: #f8f8f2;
+  --tblr-code-color: #ff79c6;
 
-  // --- Semantic Colors ---
   --tblr-success: #50fa7b;
   --tblr-success-rgb: 80, 250, 123;
   --tblr-info: #8be9fd;
   --tblr-info-rgb: 139, 233, 253;
   --tblr-warning: #f1fa8c;
   --tblr-warning-rgb: 241, 250, 140;
-  --tblr-danger: #ff5555;
-  --tblr-danger-rgb: 255, 85, 85;
+  --tblr-danger: #ff6e6e;
+  --tblr-danger-rgb: 255, 110, 110;
 
   // --- Borders, Forms & Tables ---
-  --tblr-border-color: #44475a;
-  --tblr-border-color-translucent: rgba(248, 248, 242, 0.12);
-  --tblr-input-bg: #21222c;
-  --tblr-input-border-color: #44475a;
-  --tblr-input-disabled-bg: #1d1e26;
+  --tblr-border-color: #414459;
+  --tblr-border-color-translucent: rgba(248, 248, 242, 0.13);
+  --tblr-input-bg: #1c1e28;
+  --tblr-input-border-color: #4c5069;
+  --tblr-input-disabled-bg: #191a24;
   --tblr-table-bg: transparent;
   --tblr-table-color: #f8f8f2;
-  --tblr-table-striped-bg: rgba(68, 71, 90, 0.35);
-  --tblr-table-hover-bg: rgba(189, 147, 249, 0.1);
-  --tblr-table-border-color: #44475a;
+  --tblr-table-striped-bg: rgba(59, 62, 82, 0.36);
+  --tblr-table-hover-bg: rgba(189, 147, 249, 0.13);
+  --tblr-table-border-color: #383b4e;
 
-  // --- GLPI Navigation & Helpdesk ---
-  --glpi-mainmenu-bg: #21222c;
+  // --- GLPI Navigation, Tabs, Forms & Timeline ---
+  --glpi-mainmenu-bg: #191a24;
   --glpi-mainmenu-fg: #f8f8f2;
-  --glpi-mainmenu-active-bg: rgba(189, 147, 249, 0.18);
-  --glpi-mainmenu-active-fg: #bd93f9;
-  --glpi-helpdesk-header: #21222c;
-  --glpi-illustrations-gradient-1: #44475a;
+  --glpi-mainmenu-fg-muted: #adb5d6;
+  --glpi-mainmenu-active-bg: rgba(189, 147, 249, 0.2);
+  --glpi-mainmenu-active-fg: #d1b3ff;
+  --glpi-search-bg: #1c1e28;
+  --glpi-search-fg: #f8f8f2;
+  --glpi-search-border-color: #484c66;
+  --glpi-badge-bg: rgba(139, 233, 253, 0.16);
+  --glpi-badge-fg: #9ef0ff;
+  --glpi-form-header-fg: #bd93f9;
+  --glpi-form-header-bg: rgba(189, 147, 249, 0.13);
+  --glpi-form-header-border-color: rgba(189, 147, 249, 0.3);
+  --glpi-tabs-bg: #21232e;
+  --glpi-tabs-fg: #c7cde6;
+  --glpi-tabs-border-color: #383b4e;
+  --glpi-tabs-active-bg: #323548;
+  --glpi-tabs-active-fg: #ffffff;
+  --glpi-tabs-active-border-color: #bd93f9;
+  --glpi-itil-secondary-bg: #21232e;
+  --glpi-timeline-itil-content-bg: #1e3229;
+  --glpi-timeline-itil-content-fg: #a2fcba;
+  --glpi-timeline-itil-content-border-color: #2f5242;
+  --glpi-timeline-fup-bg: #2d3040;
+  --glpi-timeline-fup-fg: #f8f8f2;
+  --glpi-timeline-fup-border-color: #44475a;
+  --glpi-timeline-task-bg: #383622;
+  --glpi-timeline-task-fg: #f7fba8;
+  --glpi-timeline-task-border-color: #595534;
+  --glpi-timeline-solution-bg: #1e3340;
+  --glpi-timeline-solution-fg: #a6f0ff;
+  --glpi-timeline-solution-border-color: #2f5166;
+  --glpi-timeline-document-bg: #243330;
+  --glpi-timeline-document-fg: #9cf5da;
+  --glpi-timeline-badge-bg: rgba(248, 248, 242, 0.13);
+  --glpi-timeline-badge-fg: #f8f8f2;
+  --glpi-helpdesk-header: #21232e;
+  --glpi-helpdesk-tiles-section-bg: #1e202b;
+  --glpi-helpdesk-tabs-section-bg: #191a24;
+  --glpi-illustrations-gradient-1: #3b3e52;
   --glpi-illustrations-gradient-2: #bd93f9;
   --glpi-illustrations-gradient-3: #ff79c6;
 
-  // --- Aurora Accent Tokens ---
-  --aurora-surface-elevated: #383b4e;
-  --aurora-glow: rgba(189, 147, 249, 0.25);
+  // --- Aurora Extended Design Tokens ---
+  --aurora-surface-elevated: #323547;
+  --aurora-th-bg: #222430;
+  --aurora-th-fg: #d7dcf2;
+  --aurora-icon-fg: #cfd5ed;
+  --aurora-hover-bg: rgba(189, 147, 249, 0.14);
+  --aurora-glow: rgba(189, 147, 249, 0.28);
+  --aurora-card-shadow: 0 4px 20px rgba(10, 11, 18, 0.42);
   --aurora-scrollbar-thumb: #6272a4;
-  --aurora-scrollbar-track: #21222c;
+  --aurora-scrollbar-track: #191a24;
 }

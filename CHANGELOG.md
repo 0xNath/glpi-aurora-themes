@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Modern GLPI 11/12 UI/UX & Typography redesign** (`public/aurora-design.css`): geometric
+  system-UI typography with optical smoothing and `tabular-nums` in tables/KPIs/badges,
+  opaque high-contrast sticky table headers (`0.72rem` bold uppercase), translucent glass
+  topbar, rounded pill sidebar navigation with glowing active accent bar, elevated cards,
+  refined Select2/inputs, and custom ITIL timeline bubbles for every palette.
+- **Automated WCAG 2.1 contrast tests** (`plugin/tests/run.php`): mathematically verifies
+  contrast ratios across all 5 palettes and generated dark/light Company Brand SCSS
+  (body >= 7:1, table headers >= 7:1, toolbar icons >= 6:1, secondary >= 5:1, muted &
+  links >= 4.5:1).
+
+### Fixed
+- **Grey-on-grey text and toolbar icons in dark palettes (Dracula, Nord, Tokyo Night,
+  Catppuccin Mocha)**: aligned `--tblr-secondary`, `--tblr-muted`, `--tblr-dark`,
+  `--tblr-light`, inverted `--tblr-gray-50..900`, and GLPI 11/12 `--glpi-tabs-*` /
+  `--glpi-timeline-*` tokens with GLPI's `_palette_dark.scss` architecture (fixing 1.35:1
+  contrast on Dracula and 1.36:1 on Nord search headers and toolbar buttons).
+
 ## [1.2.0] - 2026-12-09
 
 ### Added

@@ -81,6 +81,7 @@ function plugin_init_aurorathemes(): void
     // Stylesheets & scripts served from plugin/public/.
     $PLUGIN_HOOKS[Hooks::ADD_CSS]['aurorathemes'] = [
         'aurora-palettes.css',
+        'aurora-design.css',
         'aurora-animations.css',
         'aurora-switcher.css',
     ];

@@ -1,0 +1,83 @@
+/* theme-name: Tokyo Night */
+// Aurora Themes: Tokyo Night (Dark) for GLPI 11 & 12
+$is-dark: true;
+
+:root[data-glpi-theme="aurora-tokyo-night"] {
+  color-scheme: dark;
+
+  // --- GLPI Palette Swatches (dropdown preview) ---
+  --glpi-palette-color-1: #16161e;
+  --glpi-palette-color-2: #1a1b26;
+  --glpi-palette-color-3: #7aa2f7;
+  --glpi-palette-color-4: #bb9af7;
+
+  // --- Core Surfaces & Typography ---
+  --tblr-body-bg: #1a1b26;
+  --tblr-body-bg-rgb: 26, 27, 38;
+  --tblr-body-color: #c0caf5;
+  --tblr-body-color-rgb: 192, 202, 245;
+  --tblr-muted: #787c99;
+  --tblr-secondary-color: #a9b1d6;
+  --tblr-heading-color: #e0e7ff;
+
+  --tblr-bg-surface: #24283b;
+  --tblr-bg-surface-secondary: #16161e;
+  --tblr-bg-surface-tertiary: #292e42;
+  --tblr-bg-surface-dark: #13131a;
+  --tblr-card-bg: #24283b;
+  --tblr-modal-bg: #24283b;
+  --tblr-dropdown-bg: #24283b;
+  --tblr-dropdown-link-color: #c0caf5;
+  --tblr-dropdown-link-hover-bg: #2f3549;
+  --tblr-dropdown-link-hover-color: #7aa2f7;
+
+  // --- Brand & Accent Colors ---
+  --tblr-primary: #7aa2f7;
+  --tblr-primary-rgb: 122, 162, 247;
+  --tblr-primary-fg: #15161e;
+  --tblr-primary-lt: rgba(122, 162, 247, 0.15);
+  --tblr-secondary: #414868;
+  --tblr-secondary-rgb: 65, 72, 104;
+  --tblr-secondary-fg: #c0caf5;
+  --tblr-link-color: #7dcfff;
+  --tblr-link-color-rgb: 125, 207, 255;
+  --tblr-link-hover-color: #bb9af7;
+
+  // --- Semantic Colors ---
+  --tblr-success: #9ece6a;
+  --tblr-success-rgb: 158, 206, 106;
+  --tblr-info: #7dcfff;
+  --tblr-info-rgb: 125, 207, 255;
+  --tblr-warning: #e0af68;
+  --tblr-warning-rgb: 224, 175, 104;
+  --tblr-danger: #f7768e;
+  --tblr-danger-rgb: 247, 118, 142;
+
+  // --- Borders, Forms & Tables ---
+  --tblr-border-color: #343b58;
+  --tblr-border-color-translucent: rgba(192, 202, 245, 0.11);
+  --tblr-input-bg: #16161e;
+  --tblr-input-border-color: #3b4261;
+  --tblr-input-disabled-bg: #15161e;
+  --tblr-table-bg: transparent;
+  --tblr-table-color: #c0caf5;
+  --tblr-table-striped-bg: rgba(41, 46, 66, 0.45);
+  --tblr-table-hover-bg: rgba(122, 162, 247, 0.09);
+  --tblr-table-border-color: #2f3549;
+
+  // --- GLPI Navigation & Helpdesk ---
+  --glpi-mainmenu-bg: #16161e;
+  --glpi-mainmenu-fg: #a9b1d6;
+  --glpi-mainmenu-active-bg: rgba(122, 162, 247, 0.16);
+  --glpi-mainmenu-active-fg: #7aa2f7;
+  --glpi-helpdesk-header: #16161e;
+  --glpi-illustrations-gradient-1: #292e42;
+  --glpi-illustrations-gradient-2: #7aa2f7;
+  --glpi-illustrations-gradient-3: #bb9af7;
+
+  // --- Aurora Accent Tokens ---
+  --aurora-surface-elevated: #282d42;
+  --aurora-glow: rgba(122, 162, 247, 0.24);
+  --aurora-scrollbar-thumb: #414868;
+  --aurora-scrollbar-track: #16161e;
+}

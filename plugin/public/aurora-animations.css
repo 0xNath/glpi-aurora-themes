@@ -1,0 +1,164 @@
+/*
+ * Aurora Themes for GLPI 11 & 12 — Smooth Micro-Interactions
+ *
+ * Uses GPU-composited properties (transform, opacity) and crisp easing curves.
+ * Automatically disabled when the user prefers reduced motion or toggles
+ * animations off in the Aurora quick-switcher.
+ */
+
+:root {
+  --aurora-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --aurora-duration-fast: 150ms;
+  --aurora-duration-base: 220ms;
+  --aurora-duration-slow: 320ms;
+}
+
+@keyframes aurora-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes aurora-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes aurora-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Smooth cross-fade applied briefly only while switching themes */
+:root.aurora-theme-transitioning,
+:root.aurora-theme-transitioning body,
+:root.aurora-theme-transitioning .card,
+:root.aurora-theme-transitioning .navbar,
+:root.aurora-theme-transitioning .form-control,
+:root.aurora-theme-transitioning .btn {
+  transition:
+    background-color 260ms var(--aurora-ease),
+    color 260ms var(--aurora-ease),
+    border-color 260ms var(--aurora-ease),
+    box-shadow 260ms var(--aurora-ease) !important;
+}
+
+/* Cards & dashboard widgets */
+:root:not([data-aurora-animations="off"]) .card {
+  transition:
+    transform var(--aurora-duration-base) var(--aurora-ease),
+    box-shadow var(--aurora-duration-base) var(--aurora-ease),
+    border-color var(--aurora-duration-base) var(--aurora-ease);
+}
+
+:root:not([data-aurora-animations="off"]) .dashboard .card:hover,
+:root:not([data-aurora-animations="off"]) .card-link:hover,
+:root:not([data-aurora-animations="off"]) .aurora-interactive-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  border-color: rgba(var(--tblr-primary-rgb, 122, 162, 247), 0.45);
+}
+
+/* Gentle entrance for dashboard cards and ticket timeline entries */
+:root:not([data-aurora-animations="off"]) .dashboard .grid-stack-item-content,
+:root:not([data-aurora-animations="off"]) .itil-timeline .timeline-item {
+  animation: aurora-fade-up var(--aurora-duration-slow) var(--aurora-ease) both;
+}
+
+/* Buttons & tactile feedback */
+:root:not([data-aurora-animations="off"]) .btn {
+  transition:
+    transform var(--aurora-duration-fast) var(--aurora-ease),
+    background-color var(--aurora-duration-fast) var(--aurora-ease),
+    border-color var(--aurora-duration-fast) var(--aurora-ease),
+    box-shadow var(--aurora-duration-fast) var(--aurora-ease),
+    filter var(--aurora-duration-fast) var(--aurora-ease);
+}
+
+:root:not([data-aurora-animations="off"]) .btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+:root:not([data-aurora-animations="off"]) .btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Navigation & sidebar micro-interactions */
+:root:not([data-aurora-animations="off"]) .navbar-vertical .nav-link,
+:root:not([data-aurora-animations="off"]) .nav-tabs .nav-link,
+:root:not([data-aurora-animations="off"]) .nav-pills .nav-link {
+  transition:
+    background-color var(--aurora-duration-fast) var(--aurora-ease),
+    color var(--aurora-duration-fast) var(--aurora-ease),
+    transform var(--aurora-duration-fast) var(--aurora-ease);
+}
+
+:root:not([data-aurora-animations="off"]) .navbar-vertical .nav-link:hover .nav-link-icon,
+:root:not([data-aurora-animations="off"]) .navbar-vertical .nav-link:hover i {
+  transform: translateX(2px);
+  transition: transform var(--aurora-duration-fast) var(--aurora-ease);
+}
+
+/* Dropdowns, popovers & modals */
+:root:not([data-aurora-animations="off"]) .dropdown-menu.show,
+:root:not([data-aurora-animations="off"]) .modal.show .modal-dialog {
+  animation: aurora-pop-in var(--aurora-duration-base) var(--aurora-ease) both;
+}
+
+/* Tables */
+:root:not([data-aurora-animations="off"]) .table tbody tr {
+  transition: background-color var(--aurora-duration-fast) var(--aurora-ease);
+}
+
+/* Form controls */
+:root:not([data-aurora-animations="off"]) .form-control,
+:root:not([data-aurora-animations="off"]) .form-select,
+:root:not([data-aurora-animations="off"]) .form-check-input {
+  transition:
+    border-color var(--aurora-duration-fast) var(--aurora-ease),
+    box-shadow var(--aurora-duration-fast) var(--aurora-ease),
+    background-color var(--aurora-duration-fast) var(--aurora-ease);
+}
+
+/* Alerts & toasts */
+:root:not([data-aurora-animations="off"]) .toast.show,
+:root:not([data-aurora-animations="off"]) .toast-container .toast {
+  animation: aurora-slide-in-right var(--aurora-duration-slow) var(--aurora-ease) both;
+}
+
+/* Respect OS reduced-motion preference & explicit user toggle */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root[data-aurora-animations="off"] *,
+:root[data-aurora-animations="off"] *::before,
+:root[data-aurora-animations="off"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

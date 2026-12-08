@@ -1,0 +1,447 @@
+/*
+ * Aurora Themes for GLPI 11 & 12 — Quick Theme & Animation Switcher
+ *
+ * CSP-safe vanilla JavaScript: zero external dependencies, no eval, no innerHTML.
+ * Enforces precedence: User preference > Active Profile rule > Global default > GLPI default.
+ * Persists palette overrides to GLPI's user preference endpoint and allows resetting back
+ * to the active profile / company default in one click.
+ */
+(function () {
+  'use strict';
+
+  const STORAGE_THEME_KEY = 'aurora_themes_palette';
+  const STORAGE_ANIM_KEY = 'aurora_themes_animations';
+  const COMPANY_PALETTE_ID = 'aurora-company';
+  const SAFE_PROP_RE = /^--(tblr|bs|glpi|aurora)-[a-z0-9-]+$/;
+  const SAFE_VALUE_RE = /^(#[0-9a-fA-F]{6}|\d{1,3},\s*\d{1,3},\s*\d{1,3}|rgba\(\d{1,3},\s*\d{1,3},\s*\d{1,3},\s*0?\.\d+\))$/;
+
+  const FALLBACK_PALETTES = [
+    { id: 'aurora-company', name: 'Company Brand', dark: true, swatches: ['#111827', '#1f2937', '#3b82f6', '#6366f1'] },
+    { id: 'aurora-catppuccin-mocha', name: 'Catppuccin Mocha', dark: true, swatches: ['#1e1e2e', '#313244', '#cba6f7', '#89b4fa'] },
+    { id: 'aurora-catppuccin-latte', name: 'Catppuccin Latte', dark: false, swatches: ['#eff1f5', '#dce0e8', '#8839ef', '#1e66f5'] },
+    { id: 'aurora-tokyo-night', name: 'Tokyo Night', dark: true, swatches: ['#1a1b26', '#24283b', '#7aa2f7', '#bb9af7'] },
+    { id: 'aurora-nord', name: 'Nord', dark: true, swatches: ['#2e3440', '#3b4252', '#88c0d0', '#81a1c1'] },
+    { id: 'aurora-dracula', name: 'Dracula', dark: true, swatches: ['#282a36', '#44475a', '#bd93f9', '#ff79c6'] }
+  ];
+
+  let appliedCustomProps = [];
+
+  function readMeta(name) {
+    const el = document.querySelector('meta[name="' + name + '"]');
+    return el ? el.getAttribute('content') || '' : '';
+  }
+
+  function readCsrfToken() {
+    const el = document.querySelector('meta[property="glpi:csrf_token"]');
+    return el ? el.getAttribute('content') || '' : '';
+  }
+
+  function loadPalettes() {
+    const raw = readMeta('aurora-themes-list');
+    if (!raw) {
+      return FALLBACK_PALETTES;
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : FALLBACK_PALETTES;
+    } catch (_err) {
+      return FALLBACK_PALETTES;
+    }
+  }
+
+  function loadResolved() {
+    const raw = readMeta('aurora-themes-resolved');
+    if (!raw) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function clearCustomVars() {
+    const root = document.documentElement;
+    appliedCustomProps.forEach(function (prop) {
+      root.style.removeProperty(prop);
+    });
+    appliedCustomProps = [];
+  }
+
+  function applyCustomVars(vars) {
+    clearCustomVars();
+    if (!vars || typeof vars !== 'object') {
+      return;
+    }
+    const root = document.documentElement;
+    Object.keys(vars).forEach(function (prop) {
+      const val = String(vars[prop] || '').trim();
+      if (SAFE_PROP_RE.test(prop) && SAFE_VALUE_RE.test(val)) {
+        root.style.setProperty(prop, val);
+        appliedCustomProps.push(prop);
+      }
+    });
+  }
+
+  function applyTheme(paletteId, palettes, options) {
+    const opts = options || {};
+    const root = document.documentElement;
+    const match = palettes.find(function (p) { return p.id === paletteId; });
+
+    if (opts.animate) {
+      root.classList.add('aurora-theme-transitioning');
+      window.setTimeout(function () {
+        root.classList.remove('aurora-theme-transitioning');
+      }, 300);
+    }
+
+    if (match) {
+      root.setAttribute('data-glpi-theme', match.id);
+      if (match.dark) {
+        root.setAttribute('data-glpi-theme-dark', '1');
+      } else {
+        root.removeAttribute('data-glpi-theme-dark');
+      }
+      if (match.id === COMPANY_PALETTE_ID && opts.companyMode === 'light') {
+        root.setAttribute('data-aurora-company-mode', 'light');
+      } else {
+        root.removeAttribute('data-aurora-company-mode');
+      }
+      applyCustomVars(opts.cssVars || null);
+    } else {
+      root.removeAttribute('data-glpi-theme');
+      root.removeAttribute('data-glpi-theme-dark');
+      root.removeAttribute('data-aurora-company-mode');
+      clearCustomVars();
+    }
+  }
+
+  function applyAnimations(enabled) {
+    const root = document.documentElement;
+    if (enabled) {
+      root.removeAttribute('data-aurora-animations');
+    } else {
+      root.setAttribute('data-aurora-animations', 'off');
+    }
+  }
+
+  function persistPalette(paletteId, ajaxUrl) {
+    try {
+      if (paletteId) {
+        window.localStorage.setItem(STORAGE_THEME_KEY, paletteId);
+      } else {
+        window.localStorage.removeItem(STORAGE_THEME_KEY);
+      }
+    } catch (_err) {
+      // Ignore storage restrictions.
+    }
+
+    if (!ajaxUrl) {
+      return;
+    }
+
+    const headers = { 'Content-Type': 'application/json' };
+    const csrf = readCsrfToken();
+    if (csrf) {
+      headers['X-Glpi-Csrf-Token'] = csrf;
+    }
+
+    window.fetch(ajaxUrl, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: headers,
+      body: JSON.stringify({ palette: paletteId })
+    }).catch(function () {
+      // Fail open: keep local visual state if offline or session expired.
+    });
+  }
+
+  function buildPaletteIcon() {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('width', '16');
+    svg.setAttribute('height', '16');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', 'M12 21a9 9 0 0 1 0-18c4.97 0 9 3.58 9 8 0 2.21-1.79 4-4 4h-1.5a1.5 1.5 0 0 0-1.5 1.5c0 .39.15.74.4 1.01.25.27.4.62.4 1.01A2.48 2.48 0 0 1 12 21z');
+    svg.appendChild(path);
+
+    [['7.5', '10.5'], ['10.5', '7.5'], ['14.5', '7.5'], ['17', '11']].forEach(function (coords) {
+      const c = document.createElementNS(svgNS, 'circle');
+      c.setAttribute('cx', coords[0]);
+      c.setAttribute('cy', coords[1]);
+      c.setAttribute('r', '1');
+      c.setAttribute('fill', 'currentColor');
+      svg.appendChild(c);
+    });
+
+    return svg;
+  }
+
+  function mountSwitcher() {
+    if (document.querySelector('.aurora-switcher')) {
+      return;
+    }
+
+    const palettes = loadPalettes();
+    const ajaxUrl = readMeta('aurora-themes-ajax');
+    const resolved = loadResolved();
+    const companyMode = (resolved && resolved.company_mode === 'light') ? 'light' : 'dark';
+    const companyVars = (resolved && resolved.company_vars) ? resolved.company_vars : null;
+    const profileDefault = (resolved && resolved.profile_default)
+      ? resolved.profile_default
+      : { source: 'none', palette: '', dark: false, label: 'GLPI Default', css_vars: {} };
+
+    // Selected user override: '' means "use profile / global / GLPI default".
+    let selectedUserOverride = '';
+
+    if (resolved) {
+      if (resolved.source === 'user') {
+        selectedUserOverride = resolved.palette || '';
+        // Only apply via Aurora if the user selected an Aurora palette; preserve built-in GLPI themes untouched.
+        if (palettes.some(function (p) { return p.id === resolved.palette; })) {
+          applyTheme(resolved.palette, palettes, {
+            animate: false,
+            companyMode: companyMode,
+            cssVars: resolved.css_vars || null
+          });
+        }
+      } else if (resolved.palette && palettes.some(function (p) { return p.id === resolved.palette; })) {
+        // Profile or global rule applies automatically when the user has no personal override.
+        applyTheme(resolved.palette, palettes, {
+          animate: false,
+          companyMode: companyMode,
+          cssVars: resolved.css_vars || null
+        });
+      }
+    } else {
+      // Standalone mode (e.g. preview.html without GLPI metadata).
+      let initial = document.documentElement.getAttribute('data-glpi-theme') || '';
+      if (!initial) {
+        try {
+          const stored = window.localStorage.getItem(STORAGE_THEME_KEY);
+          if (stored && palettes.some(function (p) { return p.id === stored; })) {
+            initial = stored;
+          }
+        } catch (_err) {
+          // Ignore storage errors.
+        }
+      }
+      if (initial && palettes.some(function (p) { return p.id === initial; })) {
+        selectedUserOverride = initial;
+        applyTheme(initial, palettes, { animate: false, companyMode: companyMode });
+      }
+    }
+
+    let animationsEnabled = true;
+    try {
+      animationsEnabled = window.localStorage.getItem(STORAGE_ANIM_KEY) !== 'off';
+    } catch (_err) {
+      animationsEnabled = true;
+    }
+    applyAnimations(animationsEnabled);
+
+    // Expose a small API for preview.html / profile simulation without polluting globals.
+    window.AuroraThemes = {
+      applyResolved: function (nextResolved) {
+        if (!nextResolved || typeof nextResolved !== 'object') {
+          return;
+        }
+        const nextMode = nextResolved.company_mode === 'light' ? 'light' : 'dark';
+        if (nextResolved.palette) {
+          applyTheme(nextResolved.palette, palettes, {
+            animate: animationsEnabled,
+            companyMode: nextMode,
+            cssVars: nextResolved.css_vars || null
+          });
+        } else {
+          applyTheme('', palettes, { animate: animationsEnabled });
+        }
+      }
+    };
+
+    const container = document.createElement('div');
+    container.className = 'aurora-switcher';
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'aurora-switcher__trigger';
+    trigger.setAttribute('aria-haspopup', 'true');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('title', 'Aurora Themes');
+    trigger.appendChild(buildPaletteIcon());
+
+    const triggerLabel = document.createElement('span');
+    triggerLabel.textContent = 'Themes';
+    trigger.appendChild(triggerLabel);
+
+    const panel = document.createElement('div');
+    panel.className = 'aurora-switcher__panel';
+    panel.setAttribute('role', 'menu');
+    panel.setAttribute('data-open', 'false');
+
+    const header = document.createElement('div');
+    header.className = 'aurora-switcher__header';
+    const title = document.createElement('span');
+    title.textContent = 'Aurora Themes';
+    header.appendChild(title);
+    panel.appendChild(header);
+
+    const list = document.createElement('ul');
+    list.className = 'aurora-switcher__list';
+
+    const optionButtons = [];
+
+    function updateCheckedState() {
+      optionButtons.forEach(function (entry) {
+        entry.button.setAttribute('aria-checked', entry.id === selectedUserOverride ? 'true' : 'false');
+      });
+    }
+
+    function addOption(id, label, swatches) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'aurora-switcher__option';
+      btn.setAttribute('role', 'menuitemradio');
+      btn.setAttribute('aria-checked', id === selectedUserOverride ? 'true' : 'false');
+
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = label;
+      btn.appendChild(nameSpan);
+
+      if (Array.isArray(swatches) && swatches.length > 0) {
+        const swatchGroup = document.createElement('span');
+        swatchGroup.className = 'aurora-switcher__swatches';
+        swatches.forEach(function (hex) {
+          const dot = document.createElement('span');
+          dot.className = 'aurora-switcher__dot';
+          dot.style.backgroundColor = hex;
+          swatchGroup.appendChild(dot);
+        });
+        btn.appendChild(swatchGroup);
+      }
+
+      btn.addEventListener('click', function () {
+        selectedUserOverride = id;
+        if (id === '') {
+          // Reset to active profile / global / GLPI default.
+          applyTheme(profileDefault.palette || '', palettes, {
+            animate: animationsEnabled,
+            companyMode: companyMode,
+            cssVars: profileDefault.css_vars || null
+          });
+        } else {
+          // Personal user choice always overrides profile rules cleanly.
+          applyTheme(id, palettes, {
+            animate: animationsEnabled,
+            companyMode: companyMode,
+            cssVars: id === COMPANY_PALETTE_ID ? companyVars : null
+          });
+        }
+        persistPalette(id, ajaxUrl);
+        updateCheckedState();
+      });
+
+      optionButtons.push({ id: id, button: btn });
+      li.appendChild(btn);
+      list.appendChild(li);
+    }
+
+    palettes.forEach(function (p) {
+      addOption(p.id, p.name, p.swatches);
+    });
+
+    const resetLabel = profileDefault.source === 'profile'
+      ? 'Profile default (' + profileDefault.label + ')'
+      : (profileDefault.source === 'entity'
+          ? 'Entity default (' + profileDefault.label + ')'
+          : (profileDefault.source === 'global'
+              ? 'Default (' + profileDefault.label + ')'
+              : 'GLPI Default'));
+    addOption('', resetLabel, []);
+
+    panel.appendChild(list);
+
+    const footer = document.createElement('div');
+    footer.className = 'aurora-switcher__footer';
+
+    const toggleLabel = document.createElement('label');
+    toggleLabel.className = 'aurora-switcher__toggle';
+
+    const toggleCheckbox = document.createElement('input');
+    toggleCheckbox.type = 'checkbox';
+    toggleCheckbox.className = 'form-check-input m-0';
+    toggleCheckbox.checked = animationsEnabled;
+    toggleCheckbox.addEventListener('change', function () {
+      animationsEnabled = toggleCheckbox.checked;
+      applyAnimations(animationsEnabled);
+      try {
+        window.localStorage.setItem(STORAGE_ANIM_KEY, animationsEnabled ? 'on' : 'off');
+      } catch (_err) {
+        // Ignore storage errors.
+      }
+    });
+
+    const toggleText = document.createElement('span');
+    toggleText.textContent = 'Smooth animations';
+
+    toggleLabel.appendChild(toggleCheckbox);
+    toggleLabel.appendChild(toggleText);
+    footer.appendChild(toggleLabel);
+    panel.appendChild(footer);
+
+    function setOpen(open) {
+      panel.setAttribute('data-open', open ? 'true' : 'false');
+      trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    trigger.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      const currentlyOpen = panel.getAttribute('data-open') === 'true';
+      setOpen(!currentlyOpen);
+    });
+
+    document.addEventListener('click', function (ev) {
+      if (!container.contains(ev.target)) {
+        setOpen(false);
+      }
+    });
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') {
+        setOpen(false);
+      }
+    });
+
+    container.appendChild(trigger);
+    container.appendChild(panel);
+
+    const topbarSlot =
+      document.querySelector('header.navbar .navbar-nav.flex-row') ||
+      document.querySelector('header.navbar .ms-auto') ||
+      document.querySelector('.topbar .navbar-nav');
+
+    if (topbarSlot) {
+      topbarSlot.insertBefore(container, topbarSlot.firstChild);
+    } else {
+      container.classList.add('aurora-switcher--floating');
+      document.body.appendChild(container);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountSwitcher);
+  } else {
+    mountSwitcher();
+  }
+})();

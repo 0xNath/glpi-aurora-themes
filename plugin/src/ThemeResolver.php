@@ -1,0 +1,558 @@
+<?php
+
+/**
+ * Aurora Themes for GLPI 11 & 12 — Deterministic theme, entity, and company color resolver.
+ *
+ * Precedence order:
+ * 1. Explicit user preference (`glpi_users.palette`) — ALWAYS wins.
+ * 2. Active GLPI profile rule (`profile_rules[profileId]`).
+ * 3. Active GLPI entity rule (`entity_rules`, inheriting from the nearest configured parent entity).
+ * 4. Global company/plugin default palette (`global_default_palette`).
+ * 5. GLPI built-in default (no override).
+ *
+ * Note: When an entity defines brand colors, those colors automatically become the effective
+ * brand palette for that entity (including when a profile uses `use_company_colors` or a user
+ * picks `aurora-company`).
+ *
+ * @license GPL-3.0-or-later
+ */
+
+declare(strict_types=1);
+
+namespace GlpiPlugin\Aurorathemes;
+
+final class ThemeResolver
+{
+    public static function isValidHex(string $value): bool
+    {
+        return (bool) preg_match('/^#[0-9a-fA-F]{6}$/', trim($value));
+    }
+
+    public static function sanitizeHex(string $value, string $fallback): string
+    {
+        $trimmed = strtolower(trim($value));
+        return self::isValidHex($trimmed) ? $trimmed : strtolower($fallback);
+    }
+
+    public static function optionalHex(string $value): string
+    {
+        $trimmed = strtolower(trim($value));
+        return self::isValidHex($trimmed) ? $trimmed : '';
+    }
+
+    /**
+     * Convert `#rrggbb` into `r, g, b` for Tabler/Bootstrap `-rgb` CSS tokens.
+     */
+    public static function hexToRgb(string $hex): ?string
+    {
+        $trimmed = trim($hex);
+        if (!self::isValidHex($trimmed)) {
+            return null;
+        }
+        $r = hexdec(substr($trimmed, 1, 2));
+        $g = hexdec(substr($trimmed, 3, 2));
+        $b = hexdec(substr($trimmed, 5, 2));
+        return "{$r}, {$g}, {$b}";
+    }
+
+    /**
+     * Pick accessible foreground text (`#ffffff` or `#111827`) for a background hex color
+     * using WCAG 2.1 relative luminance.
+     */
+    public static function contrastForeground(string $hex): string
+    {
+        $trimmed = trim($hex);
+        if (!self::isValidHex($trimmed)) {
+            return '#ffffff';
+        }
+
+        $channels = [
+            hexdec(substr($trimmed, 1, 2)) / 255.0,
+            hexdec(substr($trimmed, 3, 2)) / 255.0,
+            hexdec(substr($trimmed, 5, 2)) / 255.0,
+        ];
+
+        $linear = array_map(static function (float $c): float {
+            return $c <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4;
+        }, $channels);
+
+        $luminance = 0.2126 * $linear[0] + 0.7152 * $linear[1] + 0.0722 * $linear[2];
+        return $luminance > 0.42 ? '#111827' : '#ffffff';
+    }
+
+    /**
+     * Build strictly validated CSS custom properties for a set of brand colors.
+     *
+     * @param array{
+     *     primary?: string,
+     *     secondary?: string,
+     *     sidebar_bg?: string,
+     *     sidebar_fg?: string
+     * } $colors
+     * @return array<string, string>
+     */
+    public static function buildColorVars(array $colors): array
+    {
+        $vars = [];
+
+        $primary = self::optionalHex((string) ($colors['primary'] ?? ''));
+        if ($primary !== '') {
+            $rgb = self::hexToRgb($primary);
+            $vars['--tblr-primary'] = $primary;
+            $vars['--bs-primary'] = $primary;
+            if ($rgb !== null) {
+                $vars['--tblr-primary-rgb'] = $rgb;
+                $vars['--bs-primary-rgb'] = $rgb;
+                $vars['--tblr-primary-lt'] = "rgba({$rgb}, 0.15)";
+                $vars['--glpi-mainmenu-active-bg'] = "rgba({$rgb}, 0.18)";
+                $vars['--aurora-glow'] = "rgba({$rgb}, 0.24)";
+            }
+            $vars['--tblr-primary-fg'] = self::contrastForeground($primary);
+            $vars['--glpi-mainmenu-active-fg'] = $primary;
+            $vars['--glpi-illustrations-gradient-3'] = $primary;
+        }
+
+        $secondary = self::optionalHex((string) ($colors['secondary'] ?? ''));
+        if ($secondary !== '') {
+            $rgb = self::hexToRgb($secondary);
+            $vars['--tblr-link-color'] = $secondary;
+            $vars['--bs-link-color'] = $secondary;
+            $vars['--tblr-link-hover-color'] = $secondary;
+            $vars['--bs-link-hover-color'] = $secondary;
+            if ($rgb !== null) {
+                $vars['--tblr-link-color-rgb'] = $rgb;
+            }
+            $vars['--glpi-illustrations-gradient-2'] = $secondary;
+        }
+
+        $sidebarBg = self::optionalHex((string) ($colors['sidebar_bg'] ?? ''));
+        if ($sidebarBg !== '') {
+            $vars['--glpi-mainmenu-bg'] = $sidebarBg;
+            $vars['--glpi-helpdesk-header'] = $sidebarBg;
+            $vars['--aurora-scrollbar-track'] = $sidebarBg;
+        }
+
+        $sidebarFg = self::optionalHex((string) ($colors['sidebar_fg'] ?? ''));
+        if ($sidebarFg !== '') {
+            $vars['--glpi-mainmenu-fg'] = $sidebarFg;
+        } elseif ($sidebarBg !== '') {
+            $vars['--glpi-mainmenu-fg'] = self::contrastForeground($sidebarBg);
+        }
+
+        return $vars;
+    }
+
+    /**
+     * Build CSS custom properties for the Company Brand palette from structured config.
+     *
+     * @param array<string, mixed> $config
+     * @return array<string, string>
+     */
+    public static function companyVars(array $config): array
+    {
+        return self::buildColorVars([
+            'primary'    => (string) ($config['company_primary'] ?? Settings::DEFAULTS['company_primary']),
+            'secondary'  => (string) ($config['company_secondary'] ?? Settings::DEFAULTS['company_secondary']),
+            'sidebar_bg' => (string) ($config['company_sidebar_bg'] ?? Settings::DEFAULTS['company_sidebar_bg']),
+            'sidebar_fg' => (string) ($config['company_sidebar_fg'] ?? Settings::DEFAULTS['company_sidebar_fg']),
+        ]);
+    }
+
+    /**
+     * Walk an entity chain (`[activeEntityId, parentId, ..., 0]`) and return the nearest
+     * configured entity rule along with the matched entity ID.
+     *
+     * @param list<int>                  $entityChain
+     * @param array<int, array<string, mixed>> $entityRules
+     * @return array{entity_id: int, rule: array<string, mixed>}|null
+     */
+    public static function resolveEntityRule(array $entityChain, array $entityRules): ?array
+    {
+        foreach ($entityChain as $eid) {
+            if (!is_int($eid) || $eid < 0) {
+                continue;
+            }
+            if (isset($entityRules[$eid]) && is_array($entityRules[$eid])) {
+                return [
+                    'entity_id' => $eid,
+                    'rule'      => $entityRules[$eid],
+                ];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Compute the effective theme and fallback context default for a user, active profile,
+     * and active entity ancestry chain.
+     *
+     * @param array<string, mixed> $config
+     * @param list<int>            $entityChain Closest-first entity IDs (`[activeEntityId, parentId, ..., 0]`)
+     * @return array{
+     *     source: 'user'|'profile'|'entity'|'global'|'none',
+     *     palette: string,
+     *     dark: bool,
+     *     company_mode: 'dark'|'light',
+     *     company_label: string,
+     *     matched_entity_id: ?int,
+     *     css_vars: array<string, string>,
+     *     company_vars: array<string, string>,
+     *     profile_default: array{
+     *         source: 'profile'|'entity'|'global'|'none',
+     *         palette: string,
+     *         dark: bool,
+     *         label: string,
+     *         css_vars: array<string, string>
+     *     }
+     * }
+     */
+    public static function resolve(
+        string $userExplicitPalette,
+        int $profileId,
+        array $config,
+        array $entityChain = []
+    ): array {
+        $globalCompanyMode = ($config['company_base_mode'] ?? 'dark') === 'light' ? 'light' : 'dark';
+        $globalCompanyLabel = Settings::companyPaletteLabel(
+            is_string($config['company_name'] ?? null) ? $config['company_name'] : ''
+        );
+        $globalCompanyVars = self::companyVars($config);
+        $globalDefault = is_string($config['global_default_palette'] ?? null)
+            ? trim($config['global_default_palette'])
+            : '';
+        if (!PaletteRegistry::isValid($globalDefault, true)) {
+            $globalDefault = '';
+        }
+
+        // Resolve nearest entity rule (if any) to compute entity-adapted brand colors and fallback palette.
+        $entityRules = is_array($config['entity_rules'] ?? null) ? $config['entity_rules'] : [];
+        $matchedEntity = self::resolveEntityRule($entityChain, $entityRules);
+        $entityRule = $matchedEntity['rule'] ?? null;
+        $matchedEntityId = $matchedEntity['entity_id'] ?? null;
+
+        $effectiveBrandMode = $globalCompanyMode;
+        $effectiveBrandLabel = $globalCompanyLabel;
+        $effectiveBrandVars = $globalCompanyVars;
+        $entityPalette = '';
+        $entityCustomVars = [];
+
+        if ($entityRule !== null) {
+            $eMode = is_string($entityRule['base_mode'] ?? null) ? trim($entityRule['base_mode']) : '';
+            if (in_array($eMode, ['dark', 'light'], true)) {
+                $effectiveBrandMode = $eMode;
+            }
+
+            $eBrandName = is_string($entityRule['brand_name'] ?? null) ? trim($entityRule['brand_name']) : '';
+            if ($eBrandName !== '') {
+                $effectiveBrandLabel = Settings::companyPaletteLabel($eBrandName);
+            }
+
+            $entityCustomVars = self::buildColorVars([
+                'primary'    => (string) ($entityRule['primary'] ?? ''),
+                'secondary'  => (string) ($entityRule['secondary'] ?? ''),
+                'sidebar_bg' => (string) ($entityRule['sidebar_bg'] ?? ''),
+                'sidebar_fg' => (string) ($entityRule['sidebar_fg'] ?? ''),
+            ]);
+            if ($entityCustomVars !== []) {
+                $effectiveBrandVars = array_merge($globalCompanyVars, $entityCustomVars);
+            }
+
+            $rawEntityPalette = is_string($entityRule['palette'] ?? null) ? trim($entityRule['palette']) : '';
+            if (PaletteRegistry::isValid($rawEntityPalette, true)) {
+                $entityPalette = $rawEntityPalette;
+            }
+        }
+
+        $effectiveBrandDark = $effectiveBrandMode === 'dark';
+
+        // Compute the non-user default: Profile > Entity > Global > None.
+        $profileRules = is_array($config['profile_rules'] ?? null) ? $config['profile_rules'] : [];
+        $profileRule = ($profileId > 0 && isset($profileRules[$profileId]) && is_array($profileRules[$profileId]))
+            ? $profileRules[$profileId]
+            : null;
+
+        $contextDefault = [
+            'source'   => 'none',
+            'palette'  => '',
+            'dark'     => false,
+            'label'    => 'GLPI Default',
+            'css_vars' => [],
+        ];
+
+        if ($profileRule !== null) {
+            $rulePalette = is_string($profileRule['palette'] ?? null) ? trim($profileRule['palette']) : '';
+            if (!PaletteRegistry::isValid($rulePalette, true)) {
+                $rulePalette = '';
+            }
+            $useCompany = !empty($profileRule['use_company_colors']);
+            $profileCustomVars = self::buildColorVars([
+                'primary'    => (string) ($profileRule['primary'] ?? ''),
+                'secondary'  => (string) ($profileRule['secondary'] ?? ''),
+                'sidebar_bg' => (string) ($profileRule['sidebar_bg'] ?? ''),
+                'sidebar_fg' => (string) ($profileRule['sidebar_fg'] ?? ''),
+            ]);
+            $hasProfileCustom = $profileCustomVars !== [];
+
+            $effectivePalette = $rulePalette;
+            if ($effectivePalette === '') {
+                if ($entityPalette !== '') {
+                    $effectivePalette = $entityPalette;
+                } elseif ($globalDefault !== '') {
+                    $effectivePalette = $globalDefault;
+                } elseif ($useCompany || $hasProfileCustom || $entityCustomVars !== []) {
+                    $effectivePalette = PaletteRegistry::COMPANY_PALETTE_ID;
+                }
+            }
+
+            if ($effectivePalette !== '') {
+                $mergedVars = [];
+                if ($effectivePalette === PaletteRegistry::COMPANY_PALETTE_ID || $useCompany) {
+                    $mergedVars = $effectiveBrandVars;
+                } elseif ($rulePalette === '' && $entityCustomVars !== []) {
+                    $mergedVars = $entityCustomVars;
+                }
+                if ($hasProfileCustom) {
+                    $mergedVars = array_merge($mergedVars, $profileCustomVars);
+                }
+
+                $contextDefault = [
+                    'source'   => 'profile',
+                    'palette'  => $effectivePalette,
+                    'dark'     => self::isPaletteDark($effectivePalette, $effectiveBrandDark),
+                    'label'    => self::paletteDisplayName($effectivePalette, $effectiveBrandLabel),
+                    'css_vars' => $mergedVars,
+                ];
+            }
+        } elseif ($entityRule !== null) {
+            $useCompany = !empty($entityRule['use_company_colors']);
+            $effectivePalette = $entityPalette;
+            if ($effectivePalette === '') {
+                if ($entityCustomVars !== [] || $useCompany) {
+                    $effectivePalette = $globalDefault !== '' ? $globalDefault : PaletteRegistry::COMPANY_PALETTE_ID;
+                } elseif ($globalDefault !== '') {
+                    $effectivePalette = $globalDefault;
+                }
+            }
+
+            if ($effectivePalette !== '') {
+                $mergedVars = [];
+                if ($effectivePalette === PaletteRegistry::COMPANY_PALETTE_ID || $useCompany) {
+                    $mergedVars = $effectiveBrandVars;
+                } elseif ($entityCustomVars !== []) {
+                    $mergedVars = $entityCustomVars;
+                }
+
+                $contextDefault = [
+                    'source'   => 'entity',
+                    'palette'  => $effectivePalette,
+                    'dark'     => self::isPaletteDark($effectivePalette, $effectiveBrandDark),
+                    'label'    => self::paletteDisplayName($effectivePalette, $effectiveBrandLabel),
+                    'css_vars' => $mergedVars,
+                ];
+            }
+        } elseif ($globalDefault !== '') {
+            $contextDefault = [
+                'source'   => 'global',
+                'palette'  => $globalDefault,
+                'dark'     => self::isPaletteDark($globalDefault, $effectiveBrandDark),
+                'label'    => self::paletteDisplayName($globalDefault, $effectiveBrandLabel),
+                'css_vars' => $globalDefault === PaletteRegistry::COMPANY_PALETTE_ID ? $effectiveBrandVars : [],
+            ];
+        }
+
+        // Explicit user preference ALWAYS overrides profile, entity, and global rules.
+        $userChoice = trim($userExplicitPalette);
+        if ($userChoice !== '') {
+            return [
+                'source'            => 'user',
+                'palette'           => $userChoice,
+                'dark'              => self::isPaletteDark($userChoice, $effectiveBrandDark),
+                'company_mode'      => $effectiveBrandMode,
+                'company_label'     => $effectiveBrandLabel,
+                'matched_entity_id' => $matchedEntityId,
+                'css_vars'          => $userChoice === PaletteRegistry::COMPANY_PALETTE_ID ? $effectiveBrandVars : [],
+                'company_vars'      => $effectiveBrandVars,
+                'profile_default'   => $contextDefault,
+            ];
+        }
+
+        return [
+            'source'            => $contextDefault['source'],
+            'palette'           => $contextDefault['palette'],
+            'dark'              => $contextDefault['dark'],
+            'company_mode'      => $effectiveBrandMode,
+            'company_label'     => $effectiveBrandLabel,
+            'matched_entity_id' => $matchedEntityId,
+            'css_vars'          => $contextDefault['css_vars'],
+            'company_vars'      => $effectiveBrandVars,
+            'profile_default'   => $contextDefault,
+        ];
+    }
+
+    /**
+     * Render a native GLPI 11/12 SCSS palette file for `aurora-company` using the
+     * configured company brand colors and base mode.
+     *
+     * @param array<string, mixed> $config
+     */
+    public static function renderCompanyScss(array $config): string
+    {
+        $mode = ($config['company_base_mode'] ?? 'dark') === 'light' ? 'light' : 'dark';
+        $isDark = $mode === 'dark';
+        $primary = self::sanitizeHex((string) ($config['company_primary'] ?? ''), Settings::DEFAULTS['company_primary']);
+        $secondary = self::sanitizeHex((string) ($config['company_secondary'] ?? ''), Settings::DEFAULTS['company_secondary']);
+        $sidebarBg = self::sanitizeHex((string) ($config['company_sidebar_bg'] ?? ''), Settings::DEFAULTS['company_sidebar_bg']);
+        $sidebarFg = self::sanitizeHex((string) ($config['company_sidebar_fg'] ?? ''), Settings::DEFAULTS['company_sidebar_fg']);
+
+        $primaryRgb = self::hexToRgb($primary) ?? '59, 130, 246';
+        $secondaryRgb = self::hexToRgb($secondary) ?? '99, 102, 241';
+        $primaryFg = self::contrastForeground($primary);
+
+        $themeLabel = str_replace(['*/', "\r", "\n"], '', Settings::companyPaletteLabel(
+            is_string($config['company_name'] ?? null) ? $config['company_name'] : ''
+        ));
+        $header = "/* theme-name: {$themeLabel} */\n"
+            . "// Aurora Themes: Company Brand (" . ($isDark ? 'Dark' : 'Light') . ") for GLPI 11 & 12\n"
+            . "// Auto-generated from Aurora Themes plugin configuration.\n";
+        if ($isDark) {
+            $header .= "\$is-dark: true;\n";
+        }
+
+        if ($isDark) {
+            $surfaceBlock = <<<SCSS
+  color-scheme: dark;
+  --tblr-body-bg: #111827;
+  --tblr-body-bg-rgb: 17, 24, 39;
+  --tblr-body-color: #e5e7eb;
+  --tblr-body-color-rgb: 229, 231, 235;
+  --tblr-muted: #9ca3af;
+  --tblr-secondary-color: #d1d5db;
+  --tblr-heading-color: #f9fafb;
+  --tblr-bg-surface: #1f2937;
+  --tblr-bg-surface-secondary: #111827;
+  --tblr-bg-surface-tertiary: #273244;
+  --tblr-bg-surface-dark: #0b1120;
+  --tblr-card-bg: #1f2937;
+  --tblr-modal-bg: #1f2937;
+  --tblr-dropdown-bg: #1f2937;
+  --tblr-dropdown-link-color: #e5e7eb;
+  --tblr-dropdown-link-hover-bg: #273244;
+  --tblr-dropdown-link-hover-color: #ffffff;
+  --tblr-border-color: #374151;
+  --tblr-border-color-translucent: rgba(229, 231, 235, 0.12);
+  --tblr-input-bg: #111827;
+  --tblr-input-border-color: #4b5563;
+  --tblr-input-disabled-bg: #0f172a;
+  --tblr-table-bg: transparent;
+  --tblr-table-color: #e5e7eb;
+  --tblr-table-striped-bg: rgba(55, 65, 81, 0.35);
+  --tblr-table-hover-bg: rgba({$primaryRgb}, 0.1);
+  --tblr-table-border-color: #374151;
+  --tblr-success: #34d399;
+  --tblr-success-rgb: 52, 211, 153;
+  --tblr-info: #38bdf8;
+  --tblr-info-rgb: 56, 189, 248;
+  --tblr-warning: #fbbf24;
+  --tblr-warning-rgb: 251, 191, 36;
+  --tblr-danger: #f87171;
+  --tblr-danger-rgb: 248, 113, 113;
+  --aurora-surface-elevated: #273244;
+  --aurora-scrollbar-thumb: #4b5563;
+  --glpi-illustrations-gradient-1: #1f2937;
+SCSS;
+        } else {
+            $surfaceBlock = <<<SCSS
+  color-scheme: light;
+  --tblr-body-bg: #f4f6fa;
+  --tblr-body-bg-rgb: 244, 246, 250;
+  --tblr-body-color: #1f2937;
+  --tblr-body-color-rgb: 31, 41, 55;
+  --tblr-muted: #6b7280;
+  --tblr-secondary-color: #4b5563;
+  --tblr-heading-color: #111827;
+  --tblr-bg-surface: #ffffff;
+  --tblr-bg-surface-secondary: #eef2f7;
+  --tblr-bg-surface-tertiary: #e2e8f0;
+  --tblr-bg-surface-dark: #cbd5e1;
+  --tblr-card-bg: #ffffff;
+  --tblr-modal-bg: #ffffff;
+  --tblr-dropdown-bg: #ffffff;
+  --tblr-dropdown-link-color: #1f2937;
+  --tblr-dropdown-link-hover-bg: #eef2f7;
+  --tblr-dropdown-link-hover-color: {$primary};
+  --tblr-border-color: #d1d5db;
+  --tblr-border-color-translucent: rgba(31, 41, 55, 0.12);
+  --tblr-input-bg: #ffffff;
+  --tblr-input-border-color: #cbd5e1;
+  --tblr-input-disabled-bg: #eef2f7;
+  --tblr-table-bg: transparent;
+  --tblr-table-color: #1f2937;
+  --tblr-table-striped-bg: rgba(238, 242, 247, 0.6);
+  --tblr-table-hover-bg: rgba({$primaryRgb}, 0.07);
+  --tblr-table-border-color: #e5e7eb;
+  --tblr-success: #16a34a;
+  --tblr-success-rgb: 22, 163, 74;
+  --tblr-info: #0284c7;
+  --tblr-info-rgb: 2, 132, 199;
+  --tblr-warning: #d97706;
+  --tblr-warning-rgb: 217, 119, 6;
+  --tblr-danger: #dc2626;
+  --tblr-danger-rgb: 220, 38, 38;
+  --aurora-surface-elevated: #ffffff;
+  --aurora-scrollbar-thumb: #cbd5e1;
+  --glpi-illustrations-gradient-1: #e2e8f0;
+SCSS;
+        }
+
+        $bodySwatch = $isDark ? '#111827' : '#f4f6fa';
+
+        return <<<SCSS
+{$header}
+:root[data-glpi-theme="aurora-company"] {
+  --glpi-palette-color-1: {$sidebarBg};
+  --glpi-palette-color-2: {$bodySwatch};
+  --glpi-palette-color-3: {$primary};
+  --glpi-palette-color-4: {$secondary};
+
+{$surfaceBlock}
+
+  --tblr-primary: {$primary};
+  --tblr-primary-rgb: {$primaryRgb};
+  --tblr-primary-fg: {$primaryFg};
+  --tblr-primary-lt: rgba({$primaryRgb}, 0.15);
+  --tblr-link-color: {$secondary};
+  --tblr-link-color-rgb: {$secondaryRgb};
+  --tblr-link-hover-color: {$primary};
+
+  --glpi-mainmenu-bg: {$sidebarBg};
+  --glpi-mainmenu-fg: {$sidebarFg};
+  --glpi-mainmenu-active-bg: rgba({$primaryRgb}, 0.18);
+  --glpi-mainmenu-active-fg: {$primary};
+  --glpi-helpdesk-header: {$sidebarBg};
+  --glpi-illustrations-gradient-2: {$secondary};
+  --glpi-illustrations-gradient-3: {$primary};
+
+  --aurora-glow: rgba({$primaryRgb}, 0.24);
+  --aurora-scrollbar-track: {$sidebarBg};
+}
+
+SCSS;
+    }
+
+    private static function isPaletteDark(string $paletteId, bool $companyDark): bool
+    {
+        if ($paletteId === PaletteRegistry::COMPANY_PALETTE_ID) {
+            return $companyDark;
+        }
+        return PaletteRegistry::isDark($paletteId);
+    }
+
+    private static function paletteDisplayName(string $paletteId, string $companyLabel): string
+    {
+        if ($paletteId === PaletteRegistry::COMPANY_PALETTE_ID) {
+            return $companyLabel;
+        }
+        $meta = PaletteRegistry::get($paletteId);
+        return $meta !== null ? $meta['name'] : $paletteId;
+    }
+}

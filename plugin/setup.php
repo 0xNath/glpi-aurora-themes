@@ -1,0 +1,186 @@
+<?php
+
+/**
+ * Aurora Themes for GLPI 11 & 12: curated color schemes, company & multi-entity branding,
+ * per-profile theme rules, and smooth micro-interactions.
+ *
+ * Precedence order:
+ *   1. User personal preference (always wins)
+ *   2. Active GLPI profile rule (Administration > Profiles > Aurora Themes or plugin config)
+ *   3. Active GLPI entity rule (Administration > Entities > Aurora Themes, with parent inheritance)
+ *   4. Global company/plugin default palette
+ *   5. GLPI built-in default
+ *
+ * @license GPL-3.0-or-later
+ */
+
+use Glpi\Plugin\Hooks;
+use GlpiPlugin\Aurorathemes\EntityTab;
+use GlpiPlugin\Aurorathemes\PaletteRegistry;
+use GlpiPlugin\Aurorathemes\ProfileTab;
+use GlpiPlugin\Aurorathemes\Settings;
+use GlpiPlugin\Aurorathemes\ThemeResolver;
+
+define('PLUGIN_AURORATHEMES_VERSION', '1.2.0');
+define('PLUGIN_AURORATHEMES_MIN_GLPI', '11.0.0');
+define('PLUGIN_AURORATHEMES_MAX_GLPI', '12.0.99');
+
+spl_autoload_register(static function (string $class): void {
+    $prefix = 'GlpiPlugin\\Aurorathemes\\';
+    if (!str_starts_with($class, $prefix)) {
+        return;
+    }
+    $file = __DIR__ . '/src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+    if (is_file($file)) {
+        require_once $file;
+    }
+});
+
+/**
+ * @return array<string, mixed>
+ */
+function plugin_version_aurorathemes(): array
+{
+    return [
+        'name'         => 'Aurora Themes',
+        'version'      => PLUGIN_AURORATHEMES_VERSION,
+        'author'       => 'glpi-aurora-themes contributors',
+        'license'      => 'GPLv3+',
+        'homepage'     => 'https://github.com/0xNath/glpi-aurora-themes',
+        'requirements' => [
+            'glpi' => [
+                'min' => PLUGIN_AURORATHEMES_MIN_GLPI,
+                'max' => PLUGIN_AURORATHEMES_MAX_GLPI,
+            ],
+            'php'  => [
+                'min' => '8.2',
+            ],
+        ],
+    ];
+}
+
+function plugin_aurorathemes_check_prerequisites(): bool
+{
+    if (version_compare(PHP_VERSION, '8.2.0', '<')) {
+        echo 'Aurora Themes requires PHP 8.2 or newer.';
+        return false;
+    }
+    return true;
+}
+
+/** @param bool $verbose */
+function plugin_aurorathemes_check_config($verbose = false): bool
+{
+    return true;
+}
+
+function plugin_init_aurorathemes(): void
+{
+    global $PLUGIN_HOOKS;
+
+    // Stylesheets & scripts served from plugin/public/.
+    $PLUGIN_HOOKS[Hooks::ADD_CSS]['aurorathemes'] = [
+        'aurora-palettes.css',
+        'aurora-animations.css',
+        'aurora-switcher.css',
+    ];
+    $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['aurorathemes'] = [
+        'aurora-switcher.js',
+        'aurora-config.js',
+    ];
+
+    // Fail-open: never allow an init exception to deactivate the plugin in GLPI.
+    try {
+        if (class_exists(\Plugin::class)) {
+            // Administration > Entities > Aurora Themes (multi-entity branding with parent inheritance).
+            \Plugin::registerClass(EntityTab::class, ['addtabon' => ['Entity']]);
+            // Administration > Profiles > Aurora Themes (per-profile default theme & colors).
+            \Plugin::registerClass(ProfileTab::class, ['addtabon' => ['Profile']]);
+        }
+
+        if (class_exists(\Session::class) && \Session::haveRight('config', UPDATE)) {
+            $PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['aurorathemes'] = 'front/config.php';
+        }
+
+        $uid = class_exists(\Session::class) ? (int) \Session::getLoginUserID() : 0;
+        if ($uid <= 0) {
+            return;
+        }
+
+        $profileId = is_array($_SESSION['glpiactiveprofile'] ?? null)
+            ? (int) ($_SESSION['glpiactiveprofile']['id'] ?? 0)
+            : 0;
+        $entityChain = Settings::activeEntityChain();
+
+        $config = Settings::structured();
+        $userExplicitPalette = Settings::userExplicitPalette($uid);
+        $resolved = ThemeResolver::resolve($userExplicitPalette, $profileId, $config, $entityChain);
+
+        // Reflect active entity brand colors/label in the quick-switcher's Company Brand entry.
+        $clientConfig = $config;
+        $clientConfig['company_base_mode'] = $resolved['company_mode'];
+        if (isset($resolved['company_vars']['--tblr-primary'])) {
+            $clientConfig['company_primary'] = $resolved['company_vars']['--tblr-primary'];
+        }
+        if (isset($resolved['company_vars']['--tblr-link-color'])) {
+            $clientConfig['company_secondary'] = $resolved['company_vars']['--tblr-link-color'];
+        }
+        if (isset($resolved['company_vars']['--glpi-mainmenu-bg'])) {
+            $clientConfig['company_sidebar_bg'] = $resolved['company_vars']['--glpi-mainmenu-bg'];
+        }
+        $clientPalettes = PaletteRegistry::toClientPayload($clientConfig);
+        foreach ($clientPalettes as &$entry) {
+            if ($entry['id'] === PaletteRegistry::COMPANY_PALETTE_ID) {
+                $entry['name'] = $resolved['company_label'];
+            }
+        }
+        unset($entry);
+
+        $webDir = Settings::pluginWebDir();
+
+        $palettesJson = json_encode(
+            $clientPalettes,
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+        );
+
+        $resolvedJson = json_encode(
+            $resolved,
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+        );
+
+        $PLUGIN_HOOKS[Hooks::ADD_HEADER_TAG]['aurorathemes'] = [
+            [
+                'tag'        => 'meta',
+                'properties' => [
+                    'name'    => 'aurora-themes-ajax',
+                    'content' => rtrim($webDir, '/') . '/ajax/preference.php',
+                ],
+            ],
+            [
+                'tag'        => 'meta',
+                'properties' => [
+                    'name'    => 'aurora-themes-active',
+                    'content' => $resolved['palette'],
+                ],
+            ],
+            [
+                'tag'        => 'meta',
+                'properties' => [
+                    'name'    => 'aurora-themes-list',
+                    'content' => $palettesJson,
+                ],
+            ],
+            [
+                'tag'        => 'meta',
+                'properties' => [
+                    'name'    => 'aurora-themes-resolved',
+                    'content' => $resolvedJson,
+                ],
+            ],
+        ];
+    } catch (\Throwable $e) {
+        if (class_exists(\Toolbox::class) && method_exists(\Toolbox::class, 'logInFile')) {
+            \Toolbox::logInFile('aurorathemes', 'init skipped: ' . $e->getMessage() . "\n");
+        }
+    }
+}

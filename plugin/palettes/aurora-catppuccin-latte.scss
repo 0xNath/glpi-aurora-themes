@@ -1,0 +1,83 @@
+/* theme-name: Catppuccin Latte */
+// Aurora Themes: Catppuccin Latte (Light) for GLPI 11 & 12
+// https://catppuccin.com
+
+:root[data-glpi-theme="aurora-catppuccin-latte"] {
+  color-scheme: light;
+
+  // --- GLPI Palette Swatches (dropdown preview) ---
+  --glpi-palette-color-1: #e6e9ef;
+  --glpi-palette-color-2: #eff1f5;
+  --glpi-palette-color-3: #8839ef;
+  --glpi-palette-color-4: #1e66f5;
+
+  // --- Core Surfaces & Typography ---
+  --tblr-body-bg: #eff1f5;
+  --tblr-body-bg-rgb: 239, 241, 245;
+  --tblr-body-color: #4c4f69;
+  --tblr-body-color-rgb: 76, 79, 105;
+  --tblr-muted: #6c6f85;
+  --tblr-secondary-color: #5c5f77;
+  --tblr-heading-color: #2c2e43;
+
+  --tblr-bg-surface: #ffffff;
+  --tblr-bg-surface-secondary: #e6e9ef;
+  --tblr-bg-surface-tertiary: #dce0e8;
+  --tblr-bg-surface-dark: #ccd0da;
+  --tblr-card-bg: #ffffff;
+  --tblr-modal-bg: #ffffff;
+  --tblr-dropdown-bg: #ffffff;
+  --tblr-dropdown-link-color: #4c4f69;
+  --tblr-dropdown-link-hover-bg: #e6e9ef;
+  --tblr-dropdown-link-hover-color: #8839ef;
+
+  // --- Brand & Accent Colors ---
+  --tblr-primary: #8839ef;
+  --tblr-primary-rgb: 136, 57, 239;
+  --tblr-primary-fg: #ffffff;
+  --tblr-primary-lt: rgba(136, 57, 239, 0.1);
+  --tblr-secondary: #9ca0b0;
+  --tblr-secondary-rgb: 156, 160, 176;
+  --tblr-secondary-fg: #ffffff;
+  --tblr-link-color: #1e66f5;
+  --tblr-link-color-rgb: 30, 102, 245;
+  --tblr-link-hover-color: #7287fd;
+
+  // --- Semantic Colors ---
+  --tblr-success: #40a02b;
+  --tblr-success-rgb: 64, 160, 43;
+  --tblr-info: #04a5e5;
+  --tblr-info-rgb: 4, 165, 229;
+  --tblr-warning: #df8e1d;
+  --tblr-warning-rgb: 223, 142, 29;
+  --tblr-danger: #d20f39;
+  --tblr-danger-rgb: 210, 15, 57;
+
+  // --- Borders, Forms & Tables ---
+  --tblr-border-color: #ccd0da;
+  --tblr-border-color-translucent: rgba(76, 79, 105, 0.12);
+  --tblr-input-bg: #ffffff;
+  --tblr-input-border-color: #bcc0cc;
+  --tblr-input-disabled-bg: #e6e9ef;
+  --tblr-table-bg: transparent;
+  --tblr-table-color: #4c4f69;
+  --tblr-table-striped-bg: rgba(230, 233, 239, 0.55);
+  --tblr-table-hover-bg: rgba(136, 57, 239, 0.06);
+  --tblr-table-border-color: #dce0e8;
+
+  // --- GLPI Navigation & Helpdesk ---
+  --glpi-mainmenu-bg: #e6e9ef;
+  --glpi-mainmenu-fg: #4c4f69;
+  --glpi-mainmenu-active-bg: rgba(136, 57, 239, 0.12);
+  --glpi-mainmenu-active-fg: #8839ef;
+  --glpi-helpdesk-header: #e6e9ef;
+  --glpi-illustrations-gradient-1: #dce0e8;
+  --glpi-illustrations-gradient-2: #7287fd;
+  --glpi-illustrations-gradient-3: #8839ef;
+
+  // --- Aurora Accent Tokens ---
+  --aurora-surface-elevated: #ffffff;
+  --aurora-glow: rgba(136, 57, 239, 0.18);
+  --aurora-scrollbar-thumb: #bcc0cc;
+  --aurora-scrollbar-track: #e6e9ef;
+}

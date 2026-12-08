@@ -1,0 +1,13 @@
+# Weekly dependency updates, grouped per ecosystem. Versions are proposed once
+# they are 14 days old (cooldown), matching the project's two-week rule.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      actions:
+        patterns: ["*"]

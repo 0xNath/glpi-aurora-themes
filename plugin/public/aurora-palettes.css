@@ -1,0 +1,620 @@
+/*
+ * Aurora Themes for GLPI 11 & 12 — Runtime Palette Sheet
+ *
+ * Provides instant client-side palette switching and consistent Tabler + Bootstrap 5
+ * component polish across all 5 Aurora themes, even when GLPI_THEMES_DIR is read-only.
+ */
+
+/* ==========================================================================
+   0. Company Brand (Dynamic Dark / Light surfaces, overridden by admin colors)
+   ========================================================================== */
+:root[data-glpi-theme="aurora-company"] {
+  color-scheme: dark;
+  --glpi-palette-color-1: #111827;
+  --glpi-palette-color-2: #1f2937;
+  --glpi-palette-color-3: #3b82f6;
+  --glpi-palette-color-4: #6366f1;
+
+  --tblr-body-bg: #111827;
+  --tblr-body-bg-rgb: 17, 24, 39;
+  --tblr-body-color: #e5e7eb;
+  --tblr-body-color-rgb: 229, 231, 235;
+  --tblr-muted: #9ca3af;
+  --tblr-secondary-color: #d1d5db;
+  --tblr-heading-color: #f9fafb;
+
+  --tblr-bg-surface: #1f2937;
+  --tblr-bg-surface-secondary: #111827;
+  --tblr-bg-surface-tertiary: #273244;
+  --tblr-bg-surface-dark: #0b1120;
+  --tblr-card-bg: #1f2937;
+  --tblr-modal-bg: #1f2937;
+  --tblr-dropdown-bg: #1f2937;
+  --tblr-dropdown-link-color: #e5e7eb;
+  --tblr-dropdown-link-hover-bg: #273244;
+  --tblr-dropdown-link-hover-color: #ffffff;
+
+  --tblr-primary: #3b82f6;
+  --tblr-primary-rgb: 59, 130, 246;
+  --tblr-primary-fg: #ffffff;
+  --tblr-primary-lt: rgba(59, 130, 246, 0.15);
+  --tblr-secondary: #374151;
+  --tblr-secondary-rgb: 55, 65, 81;
+  --tblr-secondary-fg: #f3f4f6;
+  --tblr-link-color: #6366f1;
+  --tblr-link-color-rgb: 99, 102, 241;
+  --tblr-link-hover-color: #93c5fd;
+
+  --tblr-success: #34d399;
+  --tblr-success-rgb: 52, 211, 153;
+  --tblr-info: #38bdf8;
+  --tblr-info-rgb: 56, 189, 248;
+  --tblr-warning: #fbbf24;
+  --tblr-warning-rgb: 251, 191, 36;
+  --tblr-danger: #f87171;
+  --tblr-danger-rgb: 248, 113, 113;
+
+  --tblr-border-color: #374151;
+  --tblr-border-color-translucent: rgba(229, 231, 235, 0.12);
+  --tblr-input-bg: #111827;
+  --tblr-input-border-color: #4b5563;
+  --tblr-input-disabled-bg: #0f172a;
+  --tblr-table-bg: transparent;
+  --tblr-table-color: #e5e7eb;
+  --tblr-table-striped-bg: rgba(55, 65, 81, 0.35);
+  --tblr-table-hover-bg: rgba(var(--tblr-primary-rgb), 0.1);
+  --tblr-table-border-color: #374151;
+
+  --glpi-mainmenu-bg: #111827;
+  --glpi-mainmenu-fg: #f3f4f6;
+  --glpi-mainmenu-active-bg: rgba(59, 130, 246, 0.18);
+  --glpi-mainmenu-active-fg: #3b82f6;
+  --glpi-helpdesk-header: #111827;
+  --glpi-illustrations-gradient-1: #1f2937;
+  --glpi-illustrations-gradient-2: #6366f1;
+  --glpi-illustrations-gradient-3: #3b82f6;
+
+  --aurora-surface-elevated: #273244;
+  --aurora-glow: rgba(59, 130, 246, 0.24);
+  --aurora-scrollbar-thumb: #4b5563;
+  --aurora-scrollbar-track: #111827;
+}
+
+:root[data-glpi-theme="aurora-company"][data-aurora-company-mode="light"] {
+  color-scheme: light;
+  --tblr-body-bg: #f4f6fa;
+  --tblr-body-bg-rgb: 244, 246, 250;
+  --tblr-body-color: #1f2937;
+  --tblr-body-color-rgb: 31, 41, 55;
+  --tblr-muted: #6b7280;
+  --tblr-secondary-color: #4b5563;
+  --tblr-heading-color: #111827;
+
+  --tblr-bg-surface: #ffffff;
+  --tblr-bg-surface-secondary: #eef2f7;
+  --tblr-bg-surface-tertiary: #e2e8f0;
+  --tblr-bg-surface-dark: #cbd5e1;
+  --tblr-card-bg: #ffffff;
+  --tblr-modal-bg: #ffffff;
+  --tblr-dropdown-bg: #ffffff;
+  --tblr-dropdown-link-color: #1f2937;
+  --tblr-dropdown-link-hover-bg: #eef2f7;
+  --tblr-dropdown-link-hover-color: var(--tblr-primary);
+
+  --tblr-secondary: #9ca3af;
+  --tblr-secondary-rgb: 156, 163, 175;
+  --tblr-secondary-fg: #ffffff;
+  --tblr-success: #16a34a;
+  --tblr-success-rgb: 22, 163, 74;
+  --tblr-info: #0284c7;
+  --tblr-info-rgb: 2, 132, 199;
+  --tblr-warning: #d97706;
+  --tblr-warning-rgb: 217, 119, 6;
+  --tblr-danger: #dc2626;
+  --tblr-danger-rgb: 220, 38, 38;
+
+  --tblr-border-color: #d1d5db;
+  --tblr-border-color-translucent: rgba(31, 41, 55, 0.12);
+  --tblr-input-bg: #ffffff;
+  --tblr-input-border-color: #cbd5e1;
+  --tblr-input-disabled-bg: #eef2f7;
+  --tblr-table-color: #1f2937;
+  --tblr-table-striped-bg: rgba(238, 242, 247, 0.6);
+  --tblr-table-hover-bg: rgba(var(--tblr-primary-rgb), 0.07);
+  --tblr-table-border-color: #e5e7eb;
+
+  --aurora-surface-elevated: #ffffff;
+  --aurora-scrollbar-thumb: #cbd5e1;
+}
+
+/* ==========================================================================
+   1. Catppuccin Mocha (Dark)
+   ========================================================================== */
+:root[data-glpi-theme="aurora-catppuccin-mocha"] {
+  color-scheme: dark;
+  --glpi-palette-color-1: #181825;
+  --glpi-palette-color-2: #1e1e2e;
+  --glpi-palette-color-3: #cba6f7;
+  --glpi-palette-color-4: #89b4fa;
+
+  --tblr-body-bg: #1e1e2e;
+  --tblr-body-bg-rgb: 30, 30, 46;
+  --tblr-body-color: #cdd6f4;
+  --tblr-body-color-rgb: 205, 214, 244;
+  --tblr-muted: #a6adc8;
+  --tblr-secondary-color: #bac2de;
+  --tblr-heading-color: #eff1f5;
+
+  --tblr-bg-surface: #262637;
+  --tblr-bg-surface-secondary: #181825;
+  --tblr-bg-surface-tertiary: #313244;
+  --tblr-bg-surface-dark: #11111b;
+  --tblr-card-bg: #262637;
+  --tblr-modal-bg: #262637;
+  --tblr-dropdown-bg: #262637;
+  --tblr-dropdown-link-color: #cdd6f4;
+  --tblr-dropdown-link-hover-bg: #313244;
+  --tblr-dropdown-link-hover-color: #f5e0dc;
+
+  --tblr-primary: #cba6f7;
+  --tblr-primary-rgb: 203, 166, 247;
+  --tblr-primary-fg: #11111b;
+  --tblr-primary-lt: rgba(203, 166, 247, 0.14);
+  --tblr-secondary: #45475a;
+  --tblr-secondary-rgb: 69, 71, 90;
+  --tblr-secondary-fg: #cdd6f4;
+  --tblr-link-color: #89b4fa;
+  --tblr-link-color-rgb: 137, 180, 250;
+  --tblr-link-hover-color: #b4befe;
+
+  --tblr-success: #a6e3a1;
+  --tblr-success-rgb: 166, 227, 161;
+  --tblr-info: #89dceb;
+  --tblr-info-rgb: 137, 220, 235;
+  --tblr-warning: #f9e2af;
+  --tblr-warning-rgb: 249, 226, 175;
+  --tblr-danger: #f38ba8;
+  --tblr-danger-rgb: 243, 139, 168;
+
+  --tblr-border-color: #3b3d52;
+  --tblr-border-color-translucent: rgba(205, 214, 244, 0.12);
+  --tblr-input-bg: #181825;
+  --tblr-input-border-color: #45475a;
+  --tblr-input-disabled-bg: #161622;
+  --tblr-table-bg: transparent;
+  --tblr-table-color: #cdd6f4;
+  --tblr-table-striped-bg: rgba(49, 50, 68, 0.45);
+  --tblr-table-hover-bg: rgba(203, 166, 247, 0.08);
+  --tblr-table-border-color: #313244;
+
+  --glpi-mainmenu-bg: #181825;
+  --glpi-mainmenu-fg: #cdd6f4;
+  --glpi-mainmenu-active-bg: rgba(203, 166, 247, 0.16);
+  --glpi-mainmenu-active-fg: #cba6f7;
+  --glpi-helpdesk-header: #181825;
+  --glpi-illustrations-gradient-1: #313244;
+  --glpi-illustrations-gradient-2: #89b4fa;
+  --glpi-illustrations-gradient-3: #cba6f7;
+
+  --aurora-surface-elevated: #2a2a3d;
+  --aurora-glow: rgba(203, 166, 247, 0.22);
+  --aurora-scrollbar-thumb: #45475a;
+  --aurora-scrollbar-track: #181825;
+}
+
+/* ==========================================================================
+   2. Catppuccin Latte (Light)
+   ========================================================================== */
+:root[data-glpi-theme="aurora-catppuccin-latte"] {
+  color-scheme: light;
+  --glpi-palette-color-1: #e6e9ef;
+  --glpi-palette-color-2: #eff1f5;
+  --glpi-palette-color-3: #8839ef;
+  --glpi-palette-color-4: #1e66f5;
+
+  --tblr-body-bg: #eff1f5;
+  --tblr-body-bg-rgb: 239, 241, 245;
+  --tblr-body-color: #4c4f69;
+  --tblr-body-color-rgb: 76, 79, 105;
+  --tblr-muted: #6c6f85;
+  --tblr-secondary-color: #5c5f77;
+  --tblr-heading-color: #2c2e43;
+
+  --tblr-bg-surface: #ffffff;
+  --tblr-bg-surface-secondary: #e6e9ef;
+  --tblr-bg-surface-tertiary: #dce0e8;
+  --tblr-bg-surface-dark: #ccd0da;
+  --tblr-card-bg: #ffffff;
+  --tblr-modal-bg: #ffffff;
+  --tblr-dropdown-bg: #ffffff;
+  --tblr-dropdown-link-color: #4c4f69;
+  --tblr-dropdown-link-hover-bg: #e6e9ef;
+  --tblr-dropdown-link-hover-color: #8839ef;
+
+  --tblr-primary: #8839ef;
+  --tblr-primary-rgb: 136, 57, 239;
+  --tblr-primary-fg: #ffffff;
+  --tblr-primary-lt: rgba(136, 57, 239, 0.1);
+  --tblr-secondary: #9ca0b0;
+  --tblr-secondary-rgb: 156, 160, 176;
+  --tblr-secondary-fg: #ffffff;
+  --tblr-link-color: #1e66f5;
+  --tblr-link-color-rgb: 30, 102, 245;
+  --tblr-link-hover-color: #7287fd;
+
+  --tblr-success: #40a02b;
+  --tblr-success-rgb: 64, 160, 43;
+  --tblr-info: #04a5e5;
+  --tblr-info-rgb: 4, 165, 229;
+  --tblr-warning: #df8e1d;
+  --tblr-warning-rgb: 223, 142, 29;
+  --tblr-danger: #d20f39;
+  --tblr-danger-rgb: 210, 15, 57;
+
+  --tblr-border-color: #ccd0da;
+  --tblr-border-color-translucent: rgba(76, 79, 105, 0.12);
+  --tblr-input-bg: #ffffff;
+  --tblr-input-border-color: #bcc0cc;
+  --tblr-input-disabled-bg: #e6e9ef;
+  --tblr-table-bg: transparent;
+  --tblr-table-color: #4c4f69;
+  --tblr-table-striped-bg: rgba(230, 233, 239, 0.55);
+  --tblr-table-hover-bg: rgba(136, 57, 239, 0.06);
+  --tblr-table-border-color: #dce0e8;
+
+  --glpi-mainmenu-bg: #e6e9ef;
+  --glpi-mainmenu-fg: #4c4f69;
+  --glpi-mainmenu-active-bg: rgba(136, 57, 239, 0.12);
+  --glpi-mainmenu-active-fg: #8839ef;
+  --glpi-helpdesk-header: #e6e9ef;
+  --glpi-illustrations-gradient-1: #dce0e8;
+  --glpi-illustrations-gradient-2: #7287fd;
+  --glpi-illustrations-gradient-3: #8839ef;
+
+  --aurora-surface-elevated: #ffffff;
+  --aurora-glow: rgba(136, 57, 239, 0.18);
+  --aurora-scrollbar-thumb: #bcc0cc;
+  --aurora-scrollbar-track: #e6e9ef;
+}
+
+/* ==========================================================================
+   3. Tokyo Night (Dark)
+   ========================================================================== */
+:root[data-glpi-theme="aurora-tokyo-night"] {
+  color-scheme: dark;
+  --glpi-palette-color-1: #16161e;
+  --glpi-palette-color-2: #1a1b26;
+  --glpi-palette-color-3: #7aa2f7;
+  --glpi-palette-color-4: #bb9af7;
+
+  --tblr-body-bg: #1a1b26;
+  --tblr-body-bg-rgb: 26, 27, 38;
+  --tblr-body-color: #c0caf5;
+  --tblr-body-color-rgb: 192, 202, 245;
+  --tblr-muted: #787c99;
+  --tblr-secondary-color: #a9b1d6;
+  --tblr-heading-color: #e0e7ff;
+
+  --tblr-bg-surface: #24283b;
+  --tblr-bg-surface-secondary: #16161e;
+  --tblr-bg-surface-tertiary: #292e42;
+  --tblr-bg-surface-dark: #13131a;
+  --tblr-card-bg: #24283b;
+  --tblr-modal-bg: #24283b;
+  --tblr-dropdown-bg: #24283b;
+  --tblr-dropdown-link-color: #c0caf5;
+  --tblr-dropdown-link-hover-bg: #2f3549;
+  --tblr-dropdown-link-hover-color: #7aa2f7;
+
+  --tblr-primary: #7aa2f7;
+  --tblr-primary-rgb: 122, 162, 247;
+  --tblr-primary-fg: #15161e;
+  --tblr-primary-lt: rgba(122, 162, 247, 0.15);
+  --tblr-secondary: #414868;
+  --tblr-secondary-rgb: 65, 72, 104;
+  --tblr-secondary-fg: #c0caf5;
+  --tblr-link-color: #7dcfff;
+  --tblr-link-color-rgb: 125, 207, 255;
+  --tblr-link-hover-color: #bb9af7;
+
+  --tblr-success: #9ece6a;
+  --tblr-success-rgb: 158, 206, 106;
+  --tblr-info: #7dcfff;
+  --tblr-info-rgb: 125, 207, 255;
+  --tblr-warning: #e0af68;
+  --tblr-warning-rgb: 224, 175, 104;
+  --tblr-danger: #f7768e;
+  --tblr-danger-rgb: 247, 118, 142;
+
+  --tblr-border-color: #343b58;
+  --tblr-border-color-translucent: rgba(192, 202, 245, 0.11);
+  --tblr-input-bg: #16161e;
+  --tblr-input-border-color: #3b4261;
+  --tblr-input-disabled-bg: #15161e;
+  --tblr-table-bg: transparent;
+  --tblr-table-color: #c0caf5;
+  --tblr-table-striped-bg: rgba(41, 46, 66, 0.45);
+  --tblr-table-hover-bg: rgba(122, 162, 247, 0.09);
+  --tblr-table-border-color: #2f3549;
+
+  --glpi-mainmenu-bg: #16161e;
+  --glpi-mainmenu-fg: #a9b1d6;
+  --glpi-mainmenu-active-bg: rgba(122, 162, 247, 0.16);
+  --glpi-mainmenu-active-fg: #7aa2f7;
+  --glpi-helpdesk-header: #16161e;
+  --glpi-illustrations-gradient-1: #292e42;
+  --glpi-illustrations-gradient-2: #7aa2f7;
+  --glpi-illustrations-gradient-3: #bb9af7;
+
+  --aurora-surface-elevated: #282d42;
+  --aurora-glow: rgba(122, 162, 247, 0.24);
+  --aurora-scrollbar-thumb: #414868;
+  --aurora-scrollbar-track: #16161e;
+}
+
+/* ==========================================================================
+   4. Nord (Dark)
+   ========================================================================== */
+:root[data-glpi-theme="aurora-nord"] {
+  color-scheme: dark;
+  --glpi-palette-color-1: #242933;
+  --glpi-palette-color-2: #2e3440;
+  --glpi-palette-color-3: #88c0d0;
+  --glpi-palette-color-4: #81a1c1;
+
+  --tblr-body-bg: #2e3440;
+  --tblr-body-bg-rgb: 46, 52, 64;
+  --tblr-body-color: #e5e9f0;
+  --tblr-body-color-rgb: 229, 233, 240;
+  --tblr-muted: #9aa5b8;
+  --tblr-secondary-color: #d8dee9;
+  --tblr-heading-color: #eceff4;
+
+  --tblr-bg-surface: #3b4252;
+  --tblr-bg-surface-secondary: #242933;
+  --tblr-bg-surface-tertiary: #434c5e;
+  --tblr-bg-surface-dark: #20252e;
+  --tblr-card-bg: #3b4252;
+  --tblr-modal-bg: #3b4252;
+  --tblr-dropdown-bg: #3b4252;
+  --tblr-dropdown-link-color: #e5e9f0;
+  --tblr-dropdown-link-hover-bg: #434c5e;
+  --tblr-dropdown-link-hover-color: #88c0d0;
+
+  --tblr-primary: #88c0d0;
+  --tblr-primary-rgb: 136, 192, 208;
+  --tblr-primary-fg: #242933;
+  --tblr-primary-lt: rgba(136, 192, 208, 0.15);
+  --tblr-secondary: #4c566a;
+  --tblr-secondary-rgb: 76, 86, 106;
+  --tblr-secondary-fg: #eceff4;
+  --tblr-link-color: #8fbcbb;
+  --tblr-link-color-rgb: 143, 188, 187;
+  --tblr-link-hover-color: #88c0d0;
+
+  --tblr-success: #a3be8c;
+  --tblr-success-rgb: 163, 190, 140;
+  --tblr-info: #81a1c1;
+  --tblr-info-rgb: 129, 161, 193;
+  --tblr-warning: #ebcb8b;
+  --tblr-warning-rgb: 235, 203, 139;
+  --tblr-danger: #bf616a;
+  --tblr-danger-rgb: 191, 97, 106;
+
+  --tblr-border-color: #4c566a;
+  --tblr-border-color-translucent: rgba(236, 239, 244, 0.12);
+  --tblr-input-bg: #292f3a;
+  --tblr-input-border-color: #4c566a;
+  --tblr-input-disabled-bg: #252a34;
+  --tblr-table-bg: transparent;
+  --tblr-table-color: #e5e9f0;
+  --tblr-table-striped-bg: rgba(67, 76, 94, 0.45);
+  --tblr-table-hover-bg: rgba(136, 192, 208, 0.09);
+  --tblr-table-border-color: #434c5e;
+
+  --glpi-mainmenu-bg: #242933;
+  --glpi-mainmenu-fg: #d8dee9;
+  --glpi-mainmenu-active-bg: rgba(136, 192, 208, 0.16);
+  --glpi-mainmenu-active-fg: #88c0d0;
+  --glpi-helpdesk-header: #242933;
+  --glpi-illustrations-gradient-1: #434c5e;
+  --glpi-illustrations-gradient-2: #81a1c1;
+  --glpi-illustrations-gradient-3: #88c0d0;
+
+  --aurora-surface-elevated: #404859;
+  --aurora-glow: rgba(136, 192, 208, 0.22);
+  --aurora-scrollbar-thumb: #4c566a;
+  --aurora-scrollbar-track: #242933;
+}
+
+/* ==========================================================================
+   5. Dracula (Dark)
+   ========================================================================== */
+:root[data-glpi-theme="aurora-dracula"] {
+  color-scheme: dark;
+  --glpi-palette-color-1: #21222c;
+  --glpi-palette-color-2: #282a36;
+  --glpi-palette-color-3: #bd93f9;
+  --glpi-palette-color-4: #ff79c6;
+
+  --tblr-body-bg: #282a36;
+  --tblr-body-bg-rgb: 40, 42, 54;
+  --tblr-body-color: #f8f8f2;
+  --tblr-body-color-rgb: 248, 248, 242;
+  --tblr-muted: #9aa1c2;
+  --tblr-secondary-color: #d6d8e8;
+  --tblr-heading-color: #ffffff;
+
+  --tblr-bg-surface: #313444;
+  --tblr-bg-surface-secondary: #21222c;
+  --tblr-bg-surface-tertiary: #3b3e52;
+  --tblr-bg-surface-dark: #191a21;
+  --tblr-card-bg: #313444;
+  --tblr-modal-bg: #313444;
+  --tblr-dropdown-bg: #313444;
+  --tblr-dropdown-link-color: #f8f8f2;
+  --tblr-dropdown-link-hover-bg: #44475a;
+  --tblr-dropdown-link-hover-color: #ff79c6;
+
+  --tblr-primary: #bd93f9;
+  --tblr-primary-rgb: 189, 147, 249;
+  --tblr-primary-fg: #191a21;
+  --tblr-primary-lt: rgba(189, 147, 249, 0.16);
+  --tblr-secondary: #44475a;
+  --tblr-secondary-rgb: 68, 71, 90;
+  --tblr-secondary-fg: #f8f8f2;
+  --tblr-link-color: #8be9fd;
+  --tblr-link-color-rgb: 139, 233, 253;
+  --tblr-link-hover-color: #ff79c6;
+
+  --tblr-success: #50fa7b;
+  --tblr-success-rgb: 80, 250, 123;
+  --tblr-info: #8be9fd;
+  --tblr-info-rgb: 139, 233, 253;
+  --tblr-warning: #f1fa8c;
+  --tblr-warning-rgb: 241, 250, 140;
+  --tblr-danger: #ff5555;
+  --tblr-danger-rgb: 255, 85, 85;
+
+  --tblr-border-color: #44475a;
+  --tblr-border-color-translucent: rgba(248, 248, 242, 0.12);
+  --tblr-input-bg: #21222c;
+  --tblr-input-border-color: #44475a;
+  --tblr-input-disabled-bg: #1d1e26;
+  --tblr-table-bg: transparent;
+  --tblr-table-color: #f8f8f2;
+  --tblr-table-striped-bg: rgba(68, 71, 90, 0.35);
+  --tblr-table-hover-bg: rgba(189, 147, 249, 0.1);
+  --tblr-table-border-color: #44475a;
+
+  --glpi-mainmenu-bg: #21222c;
+  --glpi-mainmenu-fg: #f8f8f2;
+  --glpi-mainmenu-active-bg: rgba(189, 147, 249, 0.18);
+  --glpi-mainmenu-active-fg: #bd93f9;
+  --glpi-helpdesk-header: #21222c;
+  --glpi-illustrations-gradient-1: #44475a;
+  --glpi-illustrations-gradient-2: #bd93f9;
+  --glpi-illustrations-gradient-3: #ff79c6;
+
+  --aurora-surface-elevated: #383b4e;
+  --aurora-glow: rgba(189, 147, 249, 0.25);
+  --aurora-scrollbar-thumb: #6272a4;
+  --aurora-scrollbar-track: #21222c;
+}
+
+/* ==========================================================================
+   Shared Component Polish (strictly scoped to active Aurora palettes)
+   ========================================================================== */
+:root[data-glpi-theme^="aurora-"] {
+  --bs-body-bg: var(--tblr-body-bg);
+  --bs-body-color: var(--tblr-body-color);
+  --bs-primary: var(--tblr-primary);
+  --bs-primary-rgb: var(--tblr-primary-rgb);
+  --bs-border-color: var(--tblr-border-color);
+  --bs-link-color: var(--tblr-link-color);
+  --bs-link-hover-color: var(--tblr-link-hover-color);
+}
+
+:root[data-glpi-theme^="aurora-"] body {
+  background-color: var(--tblr-body-bg);
+  color: var(--tblr-body-color);
+}
+
+/* Sidebar & top navigation */
+:root[data-glpi-theme^="aurora-"] .navbar-vertical,
+:root[data-glpi-theme^="aurora-"] aside.navbar {
+  background-color: var(--glpi-mainmenu-bg);
+  color: var(--glpi-mainmenu-fg);
+  border-right: 1px solid var(--tblr-border-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .navbar-vertical .nav-link.active,
+:root[data-glpi-theme^="aurora-"] .navbar-vertical .nav-item.active > .nav-link {
+  background-color: var(--glpi-mainmenu-active-bg);
+  color: var(--glpi-mainmenu-active-fg);
+  border-radius: 0.5rem;
+}
+
+:root[data-glpi-theme^="aurora-"] header.navbar,
+:root[data-glpi-theme^="aurora-"] .topbar {
+  background-color: var(--tblr-bg-surface);
+  border-bottom: 1px solid var(--tblr-border-color);
+}
+
+/* Cards, modals, dropdowns, offcanvas */
+:root[data-glpi-theme^="aurora-"] .card,
+:root[data-glpi-theme^="aurora-"] .modal-content,
+:root[data-glpi-theme^="aurora-"] .dropdown-menu,
+:root[data-glpi-theme^="aurora-"] .offcanvas {
+  background-color: var(--tblr-card-bg);
+  color: var(--tblr-body-color);
+  border-color: var(--tblr-border-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .card-header,
+:root[data-glpi-theme^="aurora-"] .card-footer,
+:root[data-glpi-theme^="aurora-"] .modal-header,
+:root[data-glpi-theme^="aurora-"] .modal-footer {
+  border-color: var(--tblr-border-color);
+}
+
+/* Form controls & Select2 */
+:root[data-glpi-theme^="aurora-"] .form-control,
+:root[data-glpi-theme^="aurora-"] .form-select,
+:root[data-glpi-theme^="aurora-"] .select2-container--default .select2-selection--single,
+:root[data-glpi-theme^="aurora-"] .select2-container--default .select2-selection--multiple,
+:root[data-glpi-theme^="aurora-"] .select2-dropdown {
+  background-color: var(--tblr-input-bg);
+  color: var(--tblr-body-color);
+  border-color: var(--tblr-input-border-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .form-control:focus,
+:root[data-glpi-theme^="aurora-"] .form-select:focus {
+  border-color: var(--tblr-primary);
+  box-shadow: 0 0 0 0.22rem var(--aurora-glow);
+}
+
+/* Primary buttons */
+:root[data-glpi-theme^="aurora-"] .btn-primary {
+  background-color: var(--tblr-primary);
+  border-color: var(--tblr-primary);
+  color: var(--tblr-primary-fg);
+}
+
+:root[data-glpi-theme^="aurora-"] .btn-primary:hover,
+:root[data-glpi-theme^="aurora-"] .btn-primary:focus-visible {
+  filter: brightness(1.08);
+  box-shadow: 0 4px 14px var(--aurora-glow);
+}
+
+/* Tables */
+:root[data-glpi-theme^="aurora-"] .table {
+  --tblr-table-bg: transparent;
+  color: var(--tblr-table-color);
+  border-color: var(--tblr-table-border-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .table > :not(caption) > * > * {
+  border-bottom-color: var(--tblr-table-border-color);
+}
+
+/* Slim themed scrollbars */
+:root[data-glpi-theme^="aurora-"] {
+  scrollbar-color: var(--aurora-scrollbar-thumb) var(--aurora-scrollbar-track);
+  scrollbar-width: thin;
+}
+
+:root[data-glpi-theme^="aurora-"] ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+:root[data-glpi-theme^="aurora-"] ::-webkit-scrollbar-track {
+  background: var(--aurora-scrollbar-track);
+}
+
+:root[data-glpi-theme^="aurora-"] ::-webkit-scrollbar-thumb {
+  background: var(--aurora-scrollbar-thumb);
+  border-radius: 999px;
+}

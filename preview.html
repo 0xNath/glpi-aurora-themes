@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en" data-glpi-theme="aurora-catppuccin-mocha" data-glpi-theme-dark="1">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aurora Themes — GLPI 11/12 Interactive Preview</title>
+  <link rel="stylesheet" href="plugin/public/aurora-palettes.css">
+  <link rel="stylesheet" href="plugin/public/aurora-animations.css">
+  <link rel="stylesheet" href="plugin/public/aurora-switcher.css">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      min-height: 100vh;
+    }
+    aside.navbar {
+      padding: 1.25rem 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .brand {
+      font-size: 1.1rem;
+      font-weight: 700;
+      padding: 0.4rem 0.65rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 0.5rem;
+      color: var(--glpi-mainmenu-fg);
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+    .nav-link:hover {
+      background-color: var(--tblr-dropdown-link-hover-bg);
+    }
+    main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    header.navbar {
+      height: 58px;
+      padding: 0 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .navbar-nav.flex-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .content {
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      max-width: 1180px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+    }
+    .card {
+      border: 1px solid var(--tblr-border-color);
+      border-radius: 0.75rem;
+      padding: 1.1rem 1.25rem;
+    }
+    .card-title {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--tblr-muted);
+      margin: 0 0 0.4rem;
+    }
+    .kpi {
+      font-size: 1.85rem;
+      font-weight: 700;
+      color: var(--tblr-heading-color);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.5rem 0.95rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--tblr-border-color);
+      background: var(--tblr-bg-surface);
+      color: var(--tblr-body-color);
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-ok { background: rgba(var(--tblr-success-rgb), 0.16); color: var(--tblr-success); }
+    .badge-warn { background: rgba(var(--tblr-warning-rgb), 0.16); color: var(--tblr-warning); }
+    .badge-danger { background: rgba(var(--tblr-danger-rgb), 0.16); color: var(--tblr-danger); }
+    .badge-info { background: rgba(var(--tblr-info-rgb), 0.16); color: var(--tblr-info); }
+    table.table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    table.table th, table.table td {
+      padding: 0.65rem 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--tblr-table-border-color);
+    }
+    table.table tbody tr:hover {
+      background-color: var(--tblr-table-hover-bg);
+    }
+    .form-control {
+      width: 100%;
+      padding: 0.55rem 0.75rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--tblr-input-border-color);
+      font-size: 0.9rem;
+      outline: none;
+    }
+    a { color: var(--tblr-link-color); }
+    a:hover { color: var(--tblr-link-hover-color); }
+  </style>
+</head>
+<body>
+  <aside class="navbar navbar-vertical">
+    <div class="brand">GLPI 11 / 12</div>
+    <a class="nav-link active" href="#dashboard"><span class="nav-link-icon">&#9635;</span> Dashboard</a>
+    <a class="nav-link" href="#tickets"><span class="nav-link-icon">&#9993;</span> Tickets</a>
+    <a class="nav-link" href="#assets"><span class="nav-link-icon">&#9881;</span> Assets</a>
+    <a class="nav-link" href="#kb"><span class="nav-link-icon">&#9733;</span> Knowledge Base</a>
+    <a class="nav-link" href="#setup"><span class="nav-link-icon">&#9874;</span> Setup</a>
+  </aside>
+
+  <main>
+    <header class="navbar">
+      <strong>GLPI 11 / 12 &mdash; Aurora Themes Preview</strong>
+      <div class="navbar-nav flex-row">
+        <label style="font-size: 0.8rem; color: var(--tblr-muted); display:inline-flex; align-items:center; gap:0.4rem;">
+          Simulated Context:
+          <select id="preview-profile-sim" class="form-control" style="width:auto; padding:0.25rem 0.5rem; font-size:0.8rem;">
+            <option value="none">No profile/entity override</option>
+            <option value="entity-sub-b">Entity: Subsidiary B (Emerald Light)</option>
+            <option value="self-service">Profile: Self-Service (Latte + Company Blue)</option>
+            <option value="technician">Profile: Technician (Tokyo Night + Company Teal)</option>
+            <option value="super-admin">Profile: Super-Admin (Company Brand Crimson)</option>
+          </select>
+        </label>
+        <span style="font-size: 0.85rem; color: var(--tblr-muted);">Admin User</span>
+      </div>
+    </header>
+
+    <div class="content dashboard">
+      <div class="grid">
+        <div class="card aurora-interactive-card">
+          <div class="card-title">Open Tickets</div>
+          <div class="kpi">42</div>
+          <span class="badge badge-info">+4 today</span>
+        </div>
+        <div class="card aurora-interactive-card">
+          <div class="card-title">SLA Compliance</div>
+          <div class="kpi">98.4%</div>
+          <span class="badge badge-ok">On track</span>
+        </div>
+        <div class="card aurora-interactive-card">
+          <div class="card-title">Pending Approval</div>
+          <div class="kpi">7</div>
+          <span class="badge badge-warn">Action needed</span>
+        </div>
+        <div class="card aurora-interactive-card">
+          <div class="card-title">Critical Incidents</div>
+          <div class="kpi">1</div>
+          <span class="badge badge-danger">High priority</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Recent Tickets</div>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Title</th>
+              <th>Status</th>
+              <th>Requester</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="#t1">#1048</a></td>
+              <td>VPN certificate renewal on gateway</td>
+              <td><span class="badge badge-info">In progress</span></td>
+              <td>Alice Martin</td>
+            </tr>
+            <tr>
+              <td><a href="#t2">#1047</a></td>
+              <td>Deploy GLPI 11/12 Aurora Themes on production</td>
+              <td><span class="badge badge-ok">Solved</span></td>
+              <td>Alex Rivera</td>
+            </tr>
+            <tr>
+              <td><a href="#t3">#1046</a></td>
+              <td>Mail collector timeout alert</td>
+              <td><span class="badge badge-danger">Urgent</span></td>
+              <td>Monitoring Bot</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Interactive Controls &amp; Micro-Interactions</div>
+        <div style="display: grid; gap: 0.85rem;">
+          <input class="form-control" type="text" placeholder="Search tickets, assets, or knowledge base..." />
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary">Create Ticket</button>
+            <button type="button" class="btn">Export CSV</button>
+            <button type="button" class="btn">Refresh</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="plugin/public/aurora-switcher.js"></script>
+  <script>
+    (function () {
+      const sim = document.getElementById('preview-profile-sim');
+      if (!sim) return;
+      const presets = {
+        'entity-sub-b': {
+          palette: 'aurora-company',
+          company_mode: 'light',
+          css_vars: {
+            '--tblr-primary': '#16a34a',
+            '--tblr-primary-rgb': '22, 163, 74',
+            '--tblr-primary-fg': '#ffffff',
+            '--tblr-link-color': '#0d9488',
+            '--glpi-mainmenu-bg': '#052e16',
+            '--glpi-mainmenu-fg': '#dcfce7',
+            '--glpi-mainmenu-active-bg': 'rgba(22, 163, 74, 0.25)',
+            '--glpi-mainmenu-active-fg': '#86efac',
+            '--aurora-glow': 'rgba(22, 163, 74, 0.24)'
+          }
+        },
+        'self-service': {
+          palette: 'aurora-catppuccin-latte',
+          company_mode: 'light',
+          css_vars: {
+            '--tblr-primary': '#0f62fe',
+            '--tblr-primary-rgb': '15, 98, 254',
+            '--tblr-primary-fg': '#ffffff',
+            '--glpi-mainmenu-bg': '#0f294a',
+            '--glpi-mainmenu-fg': '#f1f5f9',
+            '--glpi-mainmenu-active-bg': 'rgba(15, 98, 254, 0.25)',
+            '--glpi-mainmenu-active-fg': '#93c5fd',
+            '--aurora-glow': 'rgba(15, 98, 254, 0.24)'
+          }
+        },
+        'technician': {
+          palette: 'aurora-tokyo-night',
+          company_mode: 'dark',
+          css_vars: {
+            '--tblr-primary': '#14b8a6',
+            '--tblr-primary-rgb': '20, 184, 166',
+            '--tblr-primary-fg': '#111827',
+            '--glpi-mainmenu-bg': '#0d1b24',
+            '--glpi-mainmenu-fg': '#e2f1f0',
+            '--glpi-mainmenu-active-bg': 'rgba(20, 184, 166, 0.2)',
+            '--glpi-mainmenu-active-fg': '#2dd4bf',
+            '--aurora-glow': 'rgba(20, 184, 166, 0.24)'
+          }
+        },
+        'super-admin': {
+          palette: 'aurora-company',
+          company_mode: 'dark',
+          css_vars: {
+            '--tblr-primary': '#e11d48',
+            '--tblr-primary-rgb': '225, 29, 72',
+            '--tblr-primary-fg': '#ffffff',
+            '--tblr-link-color': '#fb7185',
+            '--glpi-mainmenu-bg': '#1f1018',
+            '--glpi-mainmenu-fg': '#ffe4e6',
+            '--glpi-mainmenu-active-bg': 'rgba(225, 29, 72, 0.22)',
+            '--glpi-mainmenu-active-fg': '#fb7185',
+            '--aurora-glow': 'rgba(225, 29, 72, 0.28)'
+          }
+        }
+      };
+      sim.addEventListener('change', function () {
+        if (!window.AuroraThemes) return;
+        const p = presets[sim.value];
+        if (p) {
+          window.AuroraThemes.applyResolved(p);
+        } else {
+          window.AuroraThemes.applyResolved({ palette: 'aurora-catppuccin-mocha', css_vars: {} });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

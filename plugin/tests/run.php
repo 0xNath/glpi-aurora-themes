@@ -1,0 +1,518 @@
+<?php
+
+/**
+ * Standalone PHP unit tests for Aurora Themes (zero external dependencies).
+ *
+ * Run with: php plugin/tests/run.php
+ *
+ * @license GPL-3.0-or-later
+ */
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/src/PaletteRegistry.php';
+require_once dirname(__DIR__) . '/src/Settings.php';
+require_once dirname(__DIR__) . '/src/ThemeResolver.php';
+require_once dirname(__DIR__) . '/src/ThemeInstaller.php';
+require_once dirname(__DIR__) . '/src/ConfigForm.php';
+require_once dirname(__DIR__) . '/src/WebsiteColorExtractor.php';
+
+use GlpiPlugin\Aurorathemes\ConfigForm;
+use GlpiPlugin\Aurorathemes\PaletteRegistry;
+use GlpiPlugin\Aurorathemes\Settings;
+use GlpiPlugin\Aurorathemes\ThemeInstaller;
+use GlpiPlugin\Aurorathemes\ThemeResolver;
+use GlpiPlugin\Aurorathemes\WebsiteColorExtractor;
+
+$passed = 0;
+$failed = 0;
+
+function assertTrue(bool $condition, string $message): void
+{
+    global $passed, $failed;
+    if ($condition) {
+        $passed++;
+    } else {
+        $failed++;
+        fwrite(STDERR, "[FAIL] {$message}\n");
+    }
+}
+
+function assertSame(mixed $expected, mixed $actual, string $message): void
+{
+    assertTrue($expected === $actual, "{$message} (expected " . var_export($expected, true) . ', got ' . var_export($actual, true) . ')');
+}
+
+// 1. Registry completeness and SCSS file consistency
+$staticPalettes = PaletteRegistry::staticPalettes();
+$allPalettes = PaletteRegistry::all();
+assertSame(5, count($staticPalettes), 'Registry must expose 5 static curated palettes');
+assertSame(6, count($allPalettes), 'Registry must expose 6 total palettes including aurora-company');
+assertTrue(isset($allPalettes['aurora-company']), 'aurora-company must be registered');
+
+$palettesDir = dirname(__DIR__) . '/palettes';
+$runtimeCss = file_get_contents(dirname(__DIR__) . '/public/aurora-palettes.css');
+assertTrue(is_string($runtimeCss) && $runtimeCss !== '', 'Runtime aurora-palettes.css must be readable');
+assertTrue(str_contains($runtimeCss, ':root[data-glpi-theme="aurora-company"]'), 'Runtime CSS must include aurora-company base styles');
+assertTrue(str_contains($runtimeCss, '[data-aurora-company-mode="light"]'), 'Runtime CSS must include light mode for aurora-company');
+
+foreach ($staticPalettes as $id => $meta) {
+    assertSame($id, $meta['id'], "Palette key must match id for {$id}");
+    assertSame(4, count($meta['swatches']), "Palette {$id} must define 4 swatch colors");
+    foreach ($meta['swatches'] as $hex) {
+        assertTrue(ThemeResolver::isValidHex($hex), "Swatch {$hex} in {$id} must be a 6-digit hex color");
+    }
+
+    $scssPath = $palettesDir . '/' . $meta['file'];
+    assertTrue(is_file($scssPath), "SCSS file must exist for {$id}");
+    $scss = (string) file_get_contents($scssPath);
+
+    assertTrue(
+        str_contains($scss, ':root[data-glpi-theme="' . $id . '"]'),
+        "SCSS for {$id} must scope rules to :root[data-glpi-theme=\"{$id}\"]"
+    );
+    assertTrue(
+        str_contains($scss, '--glpi-palette-color-1:') && str_contains($scss, '--glpi-palette-color-4:'),
+        "SCSS for {$id} must define GLPI palette swatch variables 1..4"
+    );
+    assertSame(
+        $meta['dark'],
+        str_contains($scss, '$is-dark: true;'),
+        "SCSS for {$id} must declare \$is-dark: true iff dark=true"
+    );
+    assertTrue(
+        str_contains($runtimeCss, ':root[data-glpi-theme="' . $id . '"]'),
+        "Runtime aurora-palettes.css must include {$id}"
+    );
+}
+
+// 2. Allowlist and hex validation (including injection resistance)
+assertTrue(PaletteRegistry::isValid('aurora-tokyo-night'), 'Valid static palette must pass');
+assertTrue(PaletteRegistry::isValid('aurora-company'), 'Dynamic company palette must pass');
+assertTrue(!PaletteRegistry::isValid(''), 'Empty palette must fail when allowEmpty=false');
+assertTrue(PaletteRegistry::isValid('', true), 'Empty palette must pass when allowEmpty=true');
+assertTrue(!PaletteRegistry::isValid('../etc/passwd', true), 'Path traversal must be rejected');
+assertTrue(!PaletteRegistry::isValid('unknown-theme', true), 'Unknown palette must be rejected');
+
+assertTrue(ThemeResolver::isValidHex('#1a2b3c'), 'Valid 6-digit hex must pass');
+assertTrue(!ThemeResolver::isValidHex('#fff'), '3-digit hex must be rejected');
+assertTrue(!ThemeResolver::isValidHex('#112233; background: red'), 'CSS injection payload must be rejected');
+assertSame('59, 130, 246', ThemeResolver::hexToRgb('#3b82f6'), 'hexToRgb must convert #3b82f6 accurately');
+assertSame('#ffffff', ThemeResolver::contrastForeground('#111827'), 'Dark background must yield white text');
+assertSame('#111827', ThemeResolver::contrastForeground('#f9fafb'), 'Light background must yield dark text');
+
+// 3. Precedence & Company/Profile resolution tests
+$sampleConfig = [
+    'company_name'           => 'Acme',
+    'company_base_mode'      => 'dark',
+    'company_primary'        => '#0f62fe',
+    'company_secondary'      => '#38bdf8',
+    'company_sidebar_bg'     => '#0b192c',
+    'company_sidebar_fg'     => '#f1f5f9',
+    'global_default_palette' => 'aurora-nord',
+    'profile_rules'          => [
+        1 => [
+            'palette'            => 'aurora-catppuccin-latte',
+            'use_company_colors' => true,
+            'primary'            => '',
+            'secondary'          => '',
+            'sidebar_bg'         => '',
+            'sidebar_fg'         => '',
+        ],
+        4 => [
+            'palette'            => 'aurora-company',
+            'use_company_colors' => false,
+            'primary'            => '#e11d48',
+            'secondary'          => '',
+            'sidebar_bg'         => '#1f1018',
+            'sidebar_fg'         => '',
+        ],
+    ],
+];
+
+// 3a. Profile #1 without user override -> Latte tinted with company colors
+$resProfile1 = ThemeResolver::resolve('', 1, $sampleConfig);
+assertSame('profile', $resProfile1['source'], 'No user override should resolve from profile');
+assertSame('aurora-catppuccin-latte', $resProfile1['palette'], 'Profile #1 should get Catppuccin Latte');
+assertSame(false, $resProfile1['dark'], 'Catppuccin Latte is light');
+assertSame('#0f62fe', $resProfile1['css_vars']['--tblr-primary'] ?? '', 'Company primary should tint profile #1');
+assertSame('#0b192c', $resProfile1['css_vars']['--glpi-mainmenu-bg'] ?? '', 'Company sidebar should tint profile #1');
+
+// 3b. Profile #4 (Super-Admin) without user override -> Company Brand + custom crimson overrides
+$resProfile4 = ThemeResolver::resolve('', 4, $sampleConfig);
+assertSame('profile', $resProfile4['source'], 'Profile #4 should resolve from profile rule');
+assertSame('aurora-company', $resProfile4['palette'], 'Profile #4 should use aurora-company');
+assertSame('#e11d48', $resProfile4['css_vars']['--tblr-primary'] ?? '', 'Profile #4 custom primary overrides company primary');
+assertSame('#38bdf8', $resProfile4['css_vars']['--tblr-link-color'] ?? '', 'Profile #4 keeps company secondary when not overridden');
+assertSame('#1f1018', $resProfile4['css_vars']['--glpi-mainmenu-bg'] ?? '', 'Profile #4 custom sidebar_bg applies');
+assertSame('#ffffff', $resProfile4['css_vars']['--glpi-mainmenu-fg'] ?? '', 'Auto-contrast sidebar_fg computed for dark custom sidebar');
+
+// 3c. Explicit user preference ALWAYS overrides profile rule and drops profile color overrides!
+$resUserOverride = ThemeResolver::resolve('aurora-dracula', 4, $sampleConfig);
+assertSame('user', $resUserOverride['source'], 'Explicit user choice must win over profile rule');
+assertSame('aurora-dracula', $resUserOverride['palette'], 'User Dracula choice must be active');
+assertSame([], $resUserOverride['css_vars'], 'Profile color overrides must NOT bleed into user personal theme');
+assertSame('aurora-company', $resUserOverride['profile_default']['palette'], 'Profile default must still be exposed for reset button');
+assertSame('Acme Brand', $resUserOverride['company_label'], 'Company brand label must reflect company_name');
+
+// 3d. Explicit user preference for built-in GLPI palette is respected
+$resBuiltinUser = ThemeResolver::resolve('auror', 1, $sampleConfig);
+assertSame('user', $resBuiltinUser['source'], 'Built-in GLPI user palette must not be overwritten');
+assertSame('auror', $resBuiltinUser['palette'], 'Built-in GLPI palette must be preserved');
+
+// 3e. Explicit user preference for aurora-company uses company_vars
+$resCompanyUser = ThemeResolver::resolve('aurora-company', 1, $sampleConfig);
+assertSame('user', $resCompanyUser['source'], 'User choice of aurora-company has source=user');
+assertSame('#0f62fe', $resCompanyUser['css_vars']['--tblr-primary'] ?? '', 'User aurora-company choice receives company primary');
+
+// 3f. Profile without rule falls back to global_default_palette
+$resGlobal = ThemeResolver::resolve('', 99, $sampleConfig);
+assertSame('global', $resGlobal['source'], 'Unconfigured profile must inherit global default');
+assertSame('aurora-nord', $resGlobal['palette'], 'Global default Nord must apply');
+
+// 4. Generated Company Brand SCSS (dark & light)
+$darkScss = ThemeResolver::renderCompanyScss($sampleConfig);
+assertTrue(str_contains($darkScss, '$is-dark: true;'), 'Dark company SCSS must include $is-dark: true');
+assertTrue(str_contains($darkScss, ':root[data-glpi-theme="aurora-company"]'), 'Company SCSS must target aurora-company');
+assertTrue(str_contains($darkScss, '--tblr-primary: #0f62fe;'), 'Company SCSS must embed primary color');
+
+$lightConfig = $sampleConfig;
+$lightConfig['company_base_mode'] = 'light';
+$lightScss = ThemeResolver::renderCompanyScss($lightConfig);
+assertTrue(!str_contains($lightScss, '$is-dark: true;'), 'Light company SCSS must NOT declare $is-dark: true');
+assertTrue(str_contains($lightScss, 'color-scheme: light;'), 'Light company SCSS must declare light color-scheme');
+
+// 5. ConfigForm validation
+$validPost = [
+    'company_name'           => 'Acme',
+    'company_base_mode'      => 'light',
+    'company_primary'        => '#0F62FE',
+    'company_secondary'      => '#2563EB',
+    'company_sidebar_bg'     => '#0B192C',
+    'company_sidebar_fg'     => '#F8FAFC',
+    'global_default_palette' => 'aurora-company',
+    'profiles'               => [
+        '1' => [
+            'palette'               => 'aurora-catppuccin-latte',
+            'use_company_colors'    => '1',
+            'custom_colors_enabled' => '',
+            'primary'               => '#ff0000', // ignored because custom_colors_enabled is unchecked
+        ],
+        '4' => [
+            'palette'               => 'aurora-tokyo-night',
+            'use_company_colors'    => '',
+            'custom_colors_enabled' => '1',
+            'primary'               => '#E11D48',
+            'secondary'             => '#FB7185',
+            'sidebar_bg'            => '#1F1018',
+            'sidebar_fg'            => '#FFE4E6',
+        ],
+        '999' => [
+            'palette' => 'aurora-nord', // unknown profile ID must be ignored
+        ],
+    ],
+];
+$formOk = ConfigForm::validate($validPost, [1, 4]);
+assertSame([], $formOk['errors'], 'Valid config form submission must produce zero errors');
+assertSame('#0f62fe', $formOk['values']['company_primary'], 'Primary hex must be normalized to lowercase');
+$decodedRules = Settings::decodeProfileRules($formOk['values']['profile_rules']);
+assertSame([1, 4], array_keys($decodedRules), 'Only valid configured profile IDs must be stored');
+assertSame('', $decodedRules[1]['primary'], 'Disabled custom profile pickers must not be stored');
+assertSame('#e11d48', $decodedRules[4]['primary'], 'Enabled custom profile primary must be normalized and stored');
+
+$badPost = [
+    'company_name'           => str_repeat('A', 65),
+    'company_base_mode'      => 'neon',
+    'company_primary'        => 'red',
+    'company_secondary'      => '#123456',
+    'company_sidebar_bg'     => '#123456',
+    'company_sidebar_fg'     => '#123456',
+    'global_default_palette' => '../hack',
+    'profiles'               => [
+        '1' => [
+            'palette'               => 'aurora-nord',
+            'custom_colors_enabled' => '1',
+            'primary'               => 'javascript:alert(1)',
+        ],
+    ],
+];
+$formBad = ConfigForm::validate($badPost, [1]);
+assertTrue(count($formBad['errors']) >= 5, 'Malformed config submission must collect all validation errors');
+
+// 6. ThemeInstaller install, syncCompanyPalette, uninstall & fail-open
+$tmpDir = sys_get_temp_dir() . '/aurora-themes-test-' . bin2hex(random_bytes(6));
+mkdir($tmpDir, 0755, true);
+file_put_contents($tmpDir . '/custom-company.scss', ':root[data-glpi-theme="custom-company"] {}');
+
+$installer = new ThemeInstaller($palettesDir, $tmpDir);
+$installResult = $installer->install($sampleConfig);
+assertSame(6, count($installResult['installed']), 'Installer must install 5 static + 1 company SCSS files');
+assertSame([], $installResult['errors'], 'Installer must report zero errors on writable dir');
+assertTrue(is_file($tmpDir . '/aurora-catppuccin-mocha.scss'), 'Installed static SCSS file must exist');
+assertTrue(is_file($tmpDir . '/aurora-company.scss'), 'Generated aurora-company.scss must exist');
+assertTrue(
+    str_contains((string) file_get_contents($tmpDir . '/aurora-company.scss'), '#0f62fe'),
+    'Installed aurora-company.scss must contain configured primary color'
+);
+assertTrue(is_file($tmpDir . '/custom-company.scss'), 'Pre-existing custom theme must remain untouched');
+
+$syncResult = $installer->syncCompanyPalette($lightConfig);
+assertTrue($syncResult['written'], 'syncCompanyPalette must succeed');
+assertTrue(
+    str_contains((string) file_get_contents($tmpDir . '/aurora-company.scss'), 'color-scheme: light;'),
+    'syncCompanyPalette must update aurora-company.scss in place'
+);
+
+$uninstallResult = $installer->uninstall();
+assertSame(6, count($uninstallResult['removed']), 'Uninstaller must remove all 6 Aurora SCSS files');
+assertSame([], $uninstallResult['errors'], 'Uninstaller must report zero errors');
+assertTrue(!is_file($tmpDir . '/aurora-company.scss'), 'Removed company SCSS file must no longer exist');
+assertTrue(is_file($tmpDir . '/custom-company.scss'), 'Uninstaller must never delete unrelated custom themes');
+
+// Fail-open on read-only directory
+chmod($tmpDir, 0555);
+$roResult = $installer->install($sampleConfig);
+chmod($tmpDir, 0755);
+assertSame([], $roResult['installed'], 'Read-only directory must install 0 files');
+assertTrue(count($roResult['errors']) > 0, 'Read-only directory must return structured error without throwing');
+
+@unlink($tmpDir . '/custom-company.scss');
+@rmdir($tmpDir);
+
+// 7. Reduced-motion accessibility check
+$animCss = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-animations.css');
+assertTrue(
+    str_contains($animCss, 'prefers-reduced-motion: reduce'),
+    'aurora-animations.css must respect prefers-reduced-motion'
+);
+
+// 8. Multi-entity inheritance, profile + entity interaction, and tab form validation
+$multiEntityConfig = $sampleConfig;
+$multiEntityConfig['entity_rules'] = [
+    0 => [
+        'palette'            => 'aurora-company',
+        'brand_name'         => 'Holding Group',
+        'base_mode'          => 'dark',
+        'use_company_colors' => true,
+        'primary'            => '',
+        'secondary'          => '',
+        'sidebar_bg'         => '',
+        'sidebar_fg'         => '',
+    ],
+    5 => [
+        'palette'            => 'aurora-company',
+        'brand_name'         => 'Subsidiary B',
+        'base_mode'          => 'light',
+        'use_company_colors' => false,
+        'primary'            => '#16a34a',
+        'secondary'          => '#0d9488',
+        'sidebar_bg'         => '#052e16',
+        'sidebar_fg'         => '#dcfce7',
+    ],
+];
+
+// 8a. Child entity 12 inherits from parent entity 5 when user has no override and profile has no rule
+$resSubEntity = ThemeResolver::resolve('', 99, $multiEntityConfig, [12, 5, 0]);
+assertSame('entity', $resSubEntity['source'], 'Child entity without direct rule must resolve from parent entity');
+assertSame(5, $resSubEntity['matched_entity_id'], 'Matched entity ID must be nearest configured ancestor (5)');
+assertSame('aurora-company', $resSubEntity['palette'], 'Child entity inherits Subsidiary B palette');
+assertSame('light', $resSubEntity['company_mode'], 'Subsidiary B light mode must propagate');
+assertSame(false, $resSubEntity['dark'], 'Light entity company palette must set dark=false');
+assertSame('Subsidiary B Brand', $resSubEntity['company_label'], 'Entity brand label must propagate');
+assertSame('#16a34a', $resSubEntity['css_vars']['--tblr-primary'] ?? '', 'Entity primary color must apply');
+
+// 8b. Profile #1 (Latte + use_company_colors) inside Subsidiary B gets Subsidiary B's green brand tint!
+$resProfileInEntity = ThemeResolver::resolve('', 1, $multiEntityConfig, [12, 5, 0]);
+assertSame('profile', $resProfileInEntity['source'], 'Profile rule takes precedence over entity palette');
+assertSame('aurora-catppuccin-latte', $resProfileInEntity['palette'], 'Profile #1 keeps Catppuccin Latte');
+assertSame('#16a34a', $resProfileInEntity['css_vars']['--tblr-primary'] ?? '', 'use_company_colors tints profile with active entity brand primary');
+assertSame('#052e16', $resProfileInEntity['css_vars']['--glpi-mainmenu-bg'] ?? '', 'use_company_colors tints profile with active entity sidebar');
+
+// 8c. Explicit user override STILL beats both profile and entity rules
+$resUserBeatsAll = ThemeResolver::resolve('aurora-nord', 1, $multiEntityConfig, [12, 5, 0]);
+assertSame('user', $resUserBeatsAll['source'], 'User preference must override both profile and entity');
+assertSame('aurora-nord', $resUserBeatsAll['palette'], 'User Nord choice wins');
+assertSame([], $resUserBeatsAll['css_vars'], 'No entity/profile CSS vars leak into user Nord theme');
+
+// 8d. Explicit user choice of aurora-company adapts to Subsidiary B's brand colors
+$resUserCompanyInSub = ThemeResolver::resolve('aurora-company', 99, $multiEntityConfig, [12, 5, 0]);
+assertSame('user', $resUserCompanyInSub['source'], 'User choice of aurora-company has source=user');
+assertSame('#16a34a', $resUserCompanyInSub['css_vars']['--tblr-primary'] ?? '', 'User aurora-company choice adopts active entity primary');
+
+// 8e. decodeEntityRules accepts Root Entity (0) and rejects negative IDs
+$decodedEntities = Settings::decodeEntityRules(json_encode([
+    '-1' => ['palette' => 'aurora-nord'],
+    '0'  => ['palette' => 'aurora-company', 'brand_name' => 'Root Corp', 'base_mode' => 'light'],
+    '5'  => ['palette' => 'aurora-tokyo-night', 'primary' => '#16A34A'],
+]));
+assertSame([0, 5], array_keys($decodedEntities), 'decodeEntityRules must accept entity 0 and reject negative IDs');
+assertSame('#16a34a', $decodedEntities[5]['primary'], 'Entity hex colors must be normalized to lowercase');
+
+// 8f. ConfigForm::validateSingleEntityRule (inherit vs custom & error rejection)
+$entityInherit = ConfigForm::validateSingleEntityRule(['entity_mode' => 'inherit', 'palette' => 'aurora-nord'], 5);
+assertSame(null, $entityInherit['rule'], 'Sub-entity set to inherit must return null rule');
+assertSame([], $entityInherit['errors'], 'Sub-entity inherit must have zero errors');
+
+$entityCustomOk = ConfigForm::validateSingleEntityRule([
+    'entity_mode'           => 'custom',
+    'palette'               => 'aurora-company',
+    'brand_name'            => 'Subsidiary B',
+    'base_mode'             => 'light',
+    'use_company_colors'    => '1',
+    'custom_colors_enabled' => '1',
+    'primary'               => '#16A34A',
+    'secondary'             => '#0D9488',
+    'sidebar_bg'            => '#052E16',
+    'sidebar_fg'            => '#DCFCE7',
+], 5);
+assertSame([], $entityCustomOk['errors'], 'Valid entity tab form must pass');
+assertSame('#16a34a', $entityCustomOk['rule']['primary'] ?? '', 'Entity primary must be stored');
+
+$entityCustomBad = ConfigForm::validateSingleEntityRule([
+    'entity_mode'           => 'custom',
+    'palette'               => 'bad-palette',
+    'brand_name'            => str_repeat('X', 70),
+    'base_mode'             => 'ultra',
+    'custom_colors_enabled' => '1',
+    'primary'               => 'not-a-color',
+], 5);
+assertTrue(count($entityCustomBad['errors']) >= 4, 'Invalid entity tab form must report all errors');
+
+// 8g. GLPI 11/12 compatibility invariant: tabs must not redeclare $rightname
+$entityTabSrc = (string) file_get_contents(dirname(__DIR__) . '/src/EntityTab.php');
+$profileTabSrc = (string) file_get_contents(dirname(__DIR__) . '/src/ProfileTab.php');
+assertTrue(!preg_match('/static\s+(?:string\s+)?\$rightname/', $entityTabSrc), 'EntityTab must not redeclare $rightname (GLPI 11/12 compat)');
+assertTrue(!preg_match('/static\s+(?:string\s+)?\$rightname/', $profileTabSrc), 'ProfileTab must not redeclare $rightname (GLPI 11/12 compat)');
+
+// 9. GLPI 12 compatibility regressions:
+//    - Hooks::CSRF_COMPLIANT was removed in GLPI 12 (throwing in plugin_init_* skipped hook.php!)
+//    - Plugin::getWebDir() was removed in GLPI 12 (must guard with method_exists or use root_doc)
+//    - ThemeManager parses `/* theme-name: ... */` for human-readable custom palette names
+$phpFiles = array_merge(
+    [dirname(__DIR__) . '/setup.php', dirname(__DIR__) . '/hook.php'],
+    glob(dirname(__DIR__) . '/src/*.php') ?: [],
+    glob(dirname(__DIR__) . '/front/*.php') ?: [],
+    glob(dirname(__DIR__) . '/ajax/*.php') ?: []
+);
+foreach ($phpFiles as $phpFile) {
+    $src = (string) file_get_contents($phpFile);
+    $rel = basename($phpFile);
+    assertTrue(
+        !str_contains($src, 'CSRF_COMPLIANT'),
+        "{$rel} must not reference Hooks::CSRF_COMPLIANT (removed in GLPI 12)"
+    );
+    if (str_contains($src, '::getWebDir(')) {
+        assertTrue(
+            str_contains($src, "method_exists(\\Plugin::class, 'getWebDir')") || str_contains($src, "method_exists(Plugin::class, 'getWebDir')"),
+            "{$rel} must guard Plugin::getWebDir() with method_exists for GLPI 12 compatibility"
+        );
+    }
+}
+
+foreach ($staticPalettes as $id => $meta) {
+    $scss = (string) file_get_contents($palettesDir . '/' . $meta['file']);
+    assertTrue(
+        preg_match('/^\/\*\s*theme-name:\s*' . preg_quote($meta['name'], '/') . '\s*\*\//m', $scss) === 1,
+        "SCSS for {$id} must declare /* theme-name: {$meta['name']} */ for GLPI ThemeManager"
+    );
+}
+assertTrue(
+    preg_match('/^\/\*\s*theme-name:\s*Acme Brand\s*\*\//m', $darkScss) === 1,
+    'renderCompanyScss must declare /* theme-name: <Company> Brand */ for GLPI ThemeManager'
+);
+
+// 10. WebsiteColorExtractor: SSRF protection, CSS parsing, and brand role assignment
+$publicDns = static fn(string $host): array => ['93.184.216.34'];
+$mixedDns = static fn(string $host): array => ['93.184.216.34', '169.254.169.254'];
+
+assertTrue(WebsiteColorExtractor::validateTargetUrl('https://example.com', $publicDns)['ok'], 'Public HTTPS URL must be accepted');
+assertTrue(WebsiteColorExtractor::validateTargetUrl('example.com', $publicDns)['ok'], 'Bare public domain should default to https:// and pass');
+assertSame('https://example.com', WebsiteColorExtractor::validateTargetUrl('example.com', $publicDns)['url'] ?? '', 'Bare domain must normalize to https://');
+
+$blockedUrls = [
+    'file:///etc/passwd',
+    'ftp://example.com/style.css',
+    'gopher://127.0.0.1:6379/',
+    'https://user:pass@example.com/',
+    'https://example.com:8080/',
+    'http://localhost/',
+    'https://intranet.local/',
+    'https://metadata.internal/',
+    'http://127.0.0.1/',
+    'http://10.0.0.5/',
+    'http://172.16.0.1/',
+    'http://192.168.1.1/',
+    'http://169.254.169.254/latest/meta-data/',
+    'http://100.64.0.1/',
+    'http://[::1]/',
+    'http://[fc00::1]/',
+];
+foreach ($blockedUrls as $badUrl) {
+    assertTrue(!WebsiteColorExtractor::validateTargetUrl($badUrl, $publicDns)['ok'], "SSRF check must block {$badUrl}");
+}
+assertTrue(!WebsiteColorExtractor::validateTargetUrl('https://rebind.example.com', $mixedDns)['ok'], 'Host resolving to any private/metadata IP must be blocked');
+assertTrue(!WebsiteColorExtractor::isPublicIp('::ffff:127.0.0.1'), 'IPv4-mapped loopback IPv6 must be blocked');
+assertTrue(WebsiteColorExtractor::isPublicIp('93.184.216.34'), 'Public IPv4 must pass');
+
+// Color normalization
+assertSame('#0f62fe', WebsiteColorExtractor::normalizeCssColor('#0F62FE'), '6-digit hex normalization');
+assertSame('#ff00aa', WebsiteColorExtractor::normalizeCssColor('#f0a'), '3-digit hex expansion');
+assertSame('#0f62fe', WebsiteColorExtractor::normalizeCssColor('rgb(15, 98, 254)'), 'rgb() normalization');
+assertSame('#0f62fe', WebsiteColorExtractor::normalizeCssColor('rgba(15, 98, 254, 0.85)'), 'opaque rgba() normalization');
+assertSame(null, WebsiteColorExtractor::normalizeCssColor('rgba(15, 98, 254, 0.1)'), 'near-transparent rgba() must be ignored');
+assertSame('#0080ff', WebsiteColorExtractor::normalizeCssColor('hsl(210, 100%, 50%)'), 'hsl() conversion');
+
+// Relative URL resolution
+assertSame('https://acme.test/assets/app.css', WebsiteColorExtractor::resolveRelativeUrl('https://acme.test/pages/home', '/assets/app.css'), 'Root-relative URL');
+assertSame('https://cdn.acme.test/app.css', WebsiteColorExtractor::resolveRelativeUrl('https://acme.test/', '//cdn.acme.test/app.css'), 'Protocol-relative URL');
+assertSame('https://acme.test/pages/main.css', WebsiteColorExtractor::resolveRelativeUrl('https://acme.test/pages/index.html', 'main.css'), 'Directory-relative URL');
+assertSame(null, WebsiteColorExtractor::resolveRelativeUrl('https://acme.test/', 'javascript:alert(1)'), 'javascript: URL rejected');
+
+// Full HTML + CSS extraction (light site with dark branded header)
+$sampleHtml = <<<HTML
+<!doctype html>
+<html>
+<head>
+  <title>Welcome to Acme Cloud | Acme Cloud</title>
+  <meta property="og:site_name" content="Acme Cloud">
+  <meta name="theme-color" content="#0f62fe">
+  <style>
+    :root { --brand-primary: #0f62fe; --brand-accent: #14b8a6; }
+    body { background-color: #ffffff; color: #111827; }
+    header.navbar { background-color: #0b192c; }
+  </style>
+</head>
+<body><button class="btn-primary" style="background:#0f62fe">Go</button></body>
+</html>
+HTML;
+$extractedLight = WebsiteColorExtractor::analyzeDocument($sampleHtml, [], [], 'https://acme.test');
+assertTrue($extractedLight['ok'], 'Sample HTML extraction must succeed');
+assertSame('Acme Cloud', $extractedLight['brand_name'] ?? '', 'og:site_name must be extracted');
+assertSame('light', $extractedLight['base_mode'] ?? '', 'White body background must detect light mode');
+assertSame('#0f62fe', $extractedLight['primary'] ?? '', 'Meta theme-color & --brand-primary must win as primary');
+assertSame('#14b8a6', $extractedLight['secondary'] ?? '', 'Distinct --brand-accent must win as secondary');
+assertSame('#0b192c', $extractedLight['sidebar_bg'] ?? '', 'Dark navbar background must be picked for sidebar_bg');
+assertSame('#f8fafc', $extractedLight['sidebar_fg'] ?? '', 'Dark sidebar must receive light foreground');
+assertTrue(count($extractedLight['swatches'] ?? []) >= 3, 'Detected swatches list must be populated');
+
+// Single-color dark site derives harmonious secondary & sidebar
+$singleColorHtml = '<html><head><title>Crimson Studio — Home</title><style>:root{--primary:#e11d48;}body{background:#0f172a;}</style></head><body></body></html>';
+$extractedDark = WebsiteColorExtractor::analyzeDocument($singleColorHtml, [], [], 'https://crimson.test');
+assertTrue($extractedDark['ok'], 'Single-color dark site must succeed');
+assertSame('dark', $extractedDark['base_mode'] ?? '', 'Dark body background must detect dark mode');
+assertSame('#e11d48', $extractedDark['primary'] ?? '', 'Primary must be #e11d48');
+assertTrue(
+    ThemeResolver::isValidHex((string) ($extractedDark['secondary'] ?? '')) && $extractedDark['secondary'] !== '#e11d48',
+    'Monochromatic site must derive a distinct valid secondary hex'
+);
+assertTrue(
+    ThemeResolver::isValidHex((string) ($extractedDark['sidebar_bg'] ?? '')),
+    'Missing navbar color must derive a valid harmonious sidebar_bg'
+);
+
+// Empty HTML returns clean failure
+$extractedEmpty = WebsiteColorExtractor::analyzeDocument('<html><body>Hello</body></html>');
+assertTrue(!$extractedEmpty['ok'], 'Page with zero colors must return ok=false');
+
+echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
+exit($failed === 0 ? 0 : 1);

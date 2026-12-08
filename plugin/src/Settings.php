@@ -1,0 +1,438 @@
+<?php
+
+/**
+ * Aurora Themes for GLPI 11 & 12 — Plugin settings stored in GLPI's glpi_configs table.
+ *
+ * @license GPL-3.0-or-later
+ */
+
+declare(strict_types=1);
+
+namespace GlpiPlugin\Aurorathemes;
+
+/**
+ * Manages global company brand settings, per-profile rules, and per-entity rules
+ * under GLPI's built-in Config storage (`context = 'plugin:aurorathemes'`).
+ */
+final class Settings
+{
+    public const CONTEXT = 'plugin:aurorathemes';
+
+    /** @var array<string, string> */
+    public const DEFAULTS = [
+        'company_name'           => '',
+        'company_base_mode'      => 'dark',
+        'company_primary'        => '#3b82f6',
+        'company_secondary'      => '#6366f1',
+        'company_sidebar_bg'     => '#111827',
+        'company_sidebar_fg'     => '#f3f4f6',
+        'global_default_palette' => '',
+        'profile_rules'          => '{}',
+        'entity_rules'           => '{}',
+    ];
+
+    /** @var array<string, string>|null */
+    private static ?array $cache = null;
+
+    public static function reset(): void
+    {
+        self::$cache = null;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function raw(): array
+    {
+        if (self::$cache === null) {
+            $stored = [];
+            try {
+                if (class_exists(\Config::class)) {
+                    $stored = \Config::getConfigurationValues(self::CONTEXT, array_keys(self::DEFAULTS));
+                }
+            } catch (\Throwable) {
+                // Fail open: use defaults if GLPI Config is unavailable.
+            }
+
+            $merged = self::DEFAULTS;
+            foreach (self::DEFAULTS as $key => $default) {
+                if (array_key_exists($key, $stored) && $stored[$key] !== null) {
+                    $merged[$key] = (string) $stored[$key];
+                }
+            }
+            self::$cache = $merged;
+        }
+
+        return self::$cache;
+    }
+
+    public static function get(string $key): string
+    {
+        $all = self::raw();
+        return $all[$key] ?? (self::DEFAULTS[$key] ?? '');
+    }
+
+    /**
+     * Return structured configuration ready for ThemeResolver and admin forms.
+     *
+     * @return array{
+     *     company_name: string,
+     *     company_base_mode: 'dark'|'light',
+     *     company_primary: string,
+     *     company_secondary: string,
+     *     company_sidebar_bg: string,
+     *     company_sidebar_fg: string,
+     *     global_default_palette: string,
+     *     profile_rules: array<int, array{
+     *         palette: string,
+     *         use_company_colors: bool,
+     *         primary: string,
+     *         secondary: string,
+     *         sidebar_bg: string,
+     *         sidebar_fg: string
+     *     }>,
+     *     entity_rules: array<int, array{
+     *         palette: string,
+     *         brand_name: string,
+     *         base_mode: ''|'dark'|'light',
+     *         use_company_colors: bool,
+     *         primary: string,
+     *         secondary: string,
+     *         sidebar_bg: string,
+     *         sidebar_fg: string
+     *     }>
+     * }
+     */
+    public static function structured(): array
+    {
+        $raw = self::raw();
+        $baseMode = $raw['company_base_mode'] === 'light' ? 'light' : 'dark';
+        $globalDefault = PaletteRegistry::isValid($raw['global_default_palette'], true)
+            ? $raw['global_default_palette']
+            : '';
+
+        return [
+            'company_name'           => trim($raw['company_name']),
+            'company_base_mode'      => $baseMode,
+            'company_primary'        => ThemeResolver::sanitizeHex($raw['company_primary'], self::DEFAULTS['company_primary']),
+            'company_secondary'      => ThemeResolver::sanitizeHex($raw['company_secondary'], self::DEFAULTS['company_secondary']),
+            'company_sidebar_bg'     => ThemeResolver::sanitizeHex($raw['company_sidebar_bg'], self::DEFAULTS['company_sidebar_bg']),
+            'company_sidebar_fg'     => ThemeResolver::sanitizeHex($raw['company_sidebar_fg'], self::DEFAULTS['company_sidebar_fg']),
+            'global_default_palette' => $globalDefault,
+            'profile_rules'          => self::decodeProfileRules($raw['profile_rules']),
+            'entity_rules'           => self::decodeEntityRules($raw['entity_rules']),
+        ];
+    }
+
+    /**
+     * @return array<int, array{
+     *     palette: string,
+     *     use_company_colors: bool,
+     *     primary: string,
+     *     secondary: string,
+     *     sidebar_bg: string,
+     *     sidebar_fg: string
+     * }>
+     */
+    public static function decodeProfileRules(string $json): array
+    {
+        $decoded = json_decode($json, true);
+        if (!is_array($decoded)) {
+            return [];
+        }
+
+        $rules = [];
+        foreach ($decoded as $profileId => $entry) {
+            if (!is_numeric($profileId) || (int) $profileId <= 0 || !is_array($entry)) {
+                continue;
+            }
+            $pid = (int) $profileId;
+            $palette = is_string($entry['palette'] ?? null) ? trim($entry['palette']) : '';
+            if (!PaletteRegistry::isValid($palette, true)) {
+                $palette = '';
+            }
+
+            $useCompany = !empty($entry['use_company_colors']);
+            $primary = ThemeResolver::optionalHex(is_string($entry['primary'] ?? null) ? $entry['primary'] : '');
+            $secondary = ThemeResolver::optionalHex(is_string($entry['secondary'] ?? null) ? $entry['secondary'] : '');
+            $sidebarBg = ThemeResolver::optionalHex(is_string($entry['sidebar_bg'] ?? null) ? $entry['sidebar_bg'] : '');
+            $sidebarFg = ThemeResolver::optionalHex(is_string($entry['sidebar_fg'] ?? null) ? $entry['sidebar_fg'] : '');
+
+            if (
+                $palette === ''
+                && !$useCompany
+                && $primary === ''
+                && $secondary === ''
+                && $sidebarBg === ''
+                && $sidebarFg === ''
+            ) {
+                continue;
+            }
+
+            $rules[$pid] = [
+                'palette'            => $palette,
+                'use_company_colors' => $useCompany,
+                'primary'            => $primary,
+                'secondary'          => $secondary,
+                'sidebar_bg'         => $sidebarBg,
+                'sidebar_fg'         => $sidebarFg,
+            ];
+        }
+
+        ksort($rules);
+        return $rules;
+    }
+
+    /**
+     * @return array<int, array{
+     *     palette: string,
+     *     brand_name: string,
+     *     base_mode: ''|'dark'|'light',
+     *     use_company_colors: bool,
+     *     primary: string,
+     *     secondary: string,
+     *     sidebar_bg: string,
+     *     sidebar_fg: string
+     * }>
+     */
+    public static function decodeEntityRules(string $json): array
+    {
+        $decoded = json_decode($json, true);
+        if (!is_array($decoded)) {
+            return [];
+        }
+
+        $rules = [];
+        foreach ($decoded as $entityId => $entry) {
+            // Entity 0 is GLPI's Root Entity and is valid.
+            if (!is_numeric($entityId) || (int) $entityId < 0 || !is_array($entry)) {
+                continue;
+            }
+            $eid = (int) $entityId;
+            $palette = is_string($entry['palette'] ?? null) ? trim($entry['palette']) : '';
+            if (!PaletteRegistry::isValid($palette, true)) {
+                $palette = '';
+            }
+
+            $brandName = is_string($entry['brand_name'] ?? null) ? mb_substr(trim($entry['brand_name']), 0, 60) : '';
+            $rawMode = is_string($entry['base_mode'] ?? null) ? trim($entry['base_mode']) : '';
+            $baseMode = in_array($rawMode, ['dark', 'light'], true) ? $rawMode : '';
+            $useCompany = !empty($entry['use_company_colors']);
+            $primary = ThemeResolver::optionalHex(is_string($entry['primary'] ?? null) ? $entry['primary'] : '');
+            $secondary = ThemeResolver::optionalHex(is_string($entry['secondary'] ?? null) ? $entry['secondary'] : '');
+            $sidebarBg = ThemeResolver::optionalHex(is_string($entry['sidebar_bg'] ?? null) ? $entry['sidebar_bg'] : '');
+            $sidebarFg = ThemeResolver::optionalHex(is_string($entry['sidebar_fg'] ?? null) ? $entry['sidebar_fg'] : '');
+
+            if (
+                $palette === ''
+                && $brandName === ''
+                && $baseMode === ''
+                && !$useCompany
+                && $primary === ''
+                && $secondary === ''
+                && $sidebarBg === ''
+                && $sidebarFg === ''
+            ) {
+                continue;
+            }
+
+            $rules[$eid] = [
+                'palette'            => $palette,
+                'brand_name'         => $brandName,
+                'base_mode'          => $baseMode,
+                'use_company_colors' => $useCompany,
+                'primary'            => $primary,
+                'secondary'          => $secondary,
+                'sidebar_bg'         => $sidebarBg,
+                'sidebar_fg'         => $sidebarFg,
+            ];
+        }
+
+        ksort($rules);
+        return $rules;
+    }
+
+    /**
+     * Save or remove a single GLPI profile rule without modifying other profiles.
+     *
+     * @param array{
+     *     palette: string,
+     *     use_company_colors: bool,
+     *     primary: string,
+     *     secondary: string,
+     *     sidebar_bg: string,
+     *     sidebar_fg: string
+     * }|null $rule
+     */
+    public static function saveProfileRule(int $profileId, ?array $rule): bool
+    {
+        if ($profileId <= 0 || !class_exists(\Config::class)) {
+            return false;
+        }
+
+        $rules = self::structured()['profile_rules'];
+        if ($rule === null) {
+            unset($rules[$profileId]);
+        } else {
+            $rules[$profileId] = $rule;
+        }
+        ksort($rules);
+
+        $encoded = json_encode($rules, JSON_UNESCAPED_SLASHES);
+        if (!is_string($encoded)) {
+            return false;
+        }
+
+        \Config::setConfigurationValues(self::CONTEXT, ['profile_rules' => $encoded]);
+        self::reset();
+        return true;
+    }
+
+    /**
+     * Save or remove a single GLPI entity rule without modifying other entities.
+     * Passing null removes the entity's direct override so it inherits from its parent entity.
+     *
+     * @param array{
+     *     palette: string,
+     *     brand_name: string,
+     *     base_mode: ''|'dark'|'light',
+     *     use_company_colors: bool,
+     *     primary: string,
+     *     secondary: string,
+     *     sidebar_bg: string,
+     *     sidebar_fg: string
+     * }|null $rule
+     */
+    public static function saveEntityRule(int $entityId, ?array $rule): bool
+    {
+        if ($entityId < 0 || !class_exists(\Config::class)) {
+            return false;
+        }
+
+        $rules = self::structured()['entity_rules'];
+        if ($rule === null) {
+            unset($rules[$entityId]);
+        } else {
+            $rules[$entityId] = $rule;
+        }
+        ksort($rules);
+
+        $encoded = json_encode($rules, JSON_UNESCAPED_SLASHES);
+        if (!is_string($encoded)) {
+            return false;
+        }
+
+        \Config::setConfigurationValues(self::CONTEXT, ['entity_rules' => $encoded]);
+        self::reset();
+        return true;
+    }
+
+    /**
+     * Return the active GLPI entity followed by its ancestor entity IDs (closest-first, ending at Root 0).
+     *
+     * @return list<int>
+     */
+    public static function activeEntityChain(): array
+    {
+        $activeId = isset($_SESSION['glpiactive_entity']) && is_numeric($_SESSION['glpiactive_entity'])
+            ? (int) $_SESSION['glpiactive_entity']
+            : 0;
+        if ($activeId < 0) {
+            $activeId = 0;
+        }
+
+        return self::entityChainFor($activeId);
+    }
+
+    /**
+     * Return [$entityId, parentId, ..., 0] ordered closest-first.
+     *
+     * @return list<int>
+     */
+    public static function entityChainFor(int $entityId): array
+    {
+        if ($entityId < 0) {
+            return [];
+        }
+
+        $chain = [$entityId];
+        if ($entityId === 0) {
+            return $chain;
+        }
+
+        try {
+            if (function_exists('getAncestorsOf')) {
+                $ancestors = \getAncestorsOf('glpi_entities', $entityId);
+                if (is_array($ancestors) && $ancestors !== []) {
+                    // getAncestorsOf returns root-first (0 -> ... -> parent); reverse to walk closest-first.
+                    $ordered = array_reverse(array_values(array_map('intval', $ancestors)));
+                    foreach ($ordered as $anc) {
+                        if ($anc >= 0 && !in_array($anc, $chain, true)) {
+                            $chain[] = $anc;
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Fail open: keep active entity + Root fallback.
+        }
+
+        if (!in_array(0, $chain, true)) {
+            $chain[] = 0;
+        }
+
+        return $chain;
+    }
+
+    /**
+     * Read the logged-in user's explicit personal palette from glpi_users.palette.
+     *
+     * Unlike $_SESSION['glpipalette'] (which falls back to GLPI's global default when
+     * the user never picked a palette), glpi_users.palette is NULL/empty when no
+     * personal override is set, allowing profile/entity/company defaults to take effect.
+     */
+    public static function userExplicitPalette(int $userId): string
+    {
+        if ($userId <= 0 || !class_exists(\User::class)) {
+            return '';
+        }
+
+        try {
+            $user = new \User();
+            if (!$user->getFromDB($userId)) {
+                return '';
+            }
+            $palette = $user->fields['palette'] ?? null;
+            return is_string($palette) ? trim($palette) : '';
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
+    /**
+     * Display label for the dynamic Company / Entity Brand palette.
+     */
+    public static function companyPaletteLabel(?string $companyName = null): string
+    {
+        $name = trim($companyName ?? self::get('company_name'));
+        return $name !== '' ? $name . ' Brand' : 'Company Brand';
+    }
+
+    /**
+     * Web-relative base URL for Aurora Themes assets and endpoints (GLPI 11 & 12 safe).
+     * Plugin::getWebDir() was removed in GLPI 12, so fall back to $CFG_GLPI['root_doc'].
+     */
+    public static function pluginWebDir(): string
+    {
+        if (class_exists(\Plugin::class) && method_exists(\Plugin::class, 'getWebDir')) {
+            return rtrim((string) \Plugin::getWebDir('aurorathemes', false), '/');
+        }
+
+        global $CFG_GLPI;
+        $rootDoc = is_array($CFG_GLPI ?? null) && is_string($CFG_GLPI['root_doc'] ?? null)
+            ? rtrim($CFG_GLPI['root_doc'], '/')
+            : '';
+
+        return $rootDoc . '/plugins/aurorathemes';
+    }
+}

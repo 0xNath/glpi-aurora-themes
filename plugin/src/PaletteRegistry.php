@@ -23,6 +23,17 @@ final class PaletteRegistry
     public const COMPANY_PALETTE_ID = 'aurora-company';
 
     /**
+     * GLPI 11 & 12 store user preferences in `glpi_users.palette CHAR(20)`.
+     * Legacy >20-char IDs from early builds are transparently mapped to <=20-char IDs.
+     *
+     * @var array<string, string>
+     */
+    public const LEGACY_ID_MAP = [
+        'aurora-catppuccin-mocha' => 'aurora-mocha',
+        'aurora-catppuccin-latte' => 'aurora-latte',
+    ];
+
+    /**
      * Static `.scss` palettes shipped in `plugin/palettes/`.
      *
      * @return array<string, array{
@@ -38,23 +49,23 @@ final class PaletteRegistry
     public static function staticPalettes(): array
     {
         return [
-            'aurora-catppuccin-mocha' => [
-                'id'          => 'aurora-catppuccin-mocha',
+            'aurora-mocha' => [
+                'id'          => 'aurora-mocha',
                 'name'        => 'Catppuccin Mocha',
                 'dark'        => true,
                 'dynamic'     => false,
                 'description' => 'Soothing pastel dark theme with warm slate surfaces and mauve accents',
-                'swatches'    => ['#1e1e2e', '#313244', '#cba6f7', '#89b4fa'],
-                'file'        => 'aurora-catppuccin-mocha.scss',
+                'swatches'    => ['#141420', '#222335', '#cba6f7', '#89b4fa'],
+                'file'        => 'aurora-mocha.scss',
             ],
-            'aurora-catppuccin-latte' => [
-                'id'          => 'aurora-catppuccin-latte',
+            'aurora-latte' => [
+                'id'          => 'aurora-latte',
                 'name'        => 'Catppuccin Latte',
                 'dark'        => false,
                 'dynamic'     => false,
                 'description' => 'Crisp, soothing light theme with creamy surfaces and vibrant mauve accents',
-                'swatches'    => ['#eff1f5', '#dce0e8', '#8839ef', '#1e66f5'],
-                'file'        => 'aurora-catppuccin-latte.scss',
+                'swatches'    => ['#e6e9f2', '#ffffff', '#7c3aed', '#1d4ed8'],
+                'file'        => 'aurora-latte.scss',
             ],
             'aurora-tokyo-night' => [
                 'id'          => 'aurora-tokyo-night',
@@ -141,6 +152,15 @@ final class PaletteRegistry
     public static function ids(): array
     {
         return array_keys(self::all());
+    }
+
+    /**
+     * Normalize legacy >20-char palette IDs into current CHAR(20)-safe IDs.
+     */
+    public static function normalizeLegacyId(string $id): string
+    {
+        $trimmed = trim($id);
+        return self::LEGACY_ID_MAP[$trimmed] ?? $trimmed;
     }
 
     /**

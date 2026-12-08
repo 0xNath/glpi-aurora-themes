@@ -28,6 +28,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   links >= 4.5:1).
 
 ### Fixed
+- **MySQL 1406 (`Data too long for column 'palette'`) on `/front/preference.php`**:
+  `glpi_users.palette` is `CHAR(20)` in GLPI 11 and 12. Renamed the two 23-character
+  palette IDs `aurora-catppuccin-mocha` and `aurora-catppuccin-latte` to `aurora-mocha`
+  (12 chars) and `aurora-latte` (12 chars), while keeping their human-readable GLPI
+  `theme-name` labels (*Catppuccin Mocha* / *Catppuccin Latte*), automatically cleaning
+  up legacy `.scss` files during `ThemeInstaller::install()`, and migrating stored legacy
+  IDs transparently.
 - **Grey-on-grey text and toolbar icons in dark palettes (Dracula, Nord, Tokyo Night,
   Catppuccin Mocha)**: aligned `--tblr-secondary`, `--tblr-muted`, `--tblr-dark`,
   `--tblr-light`, inverted `--tblr-gray-50..900`, and GLPI 11/12 `--glpi-tabs-*` /

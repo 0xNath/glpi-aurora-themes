@@ -236,7 +236,7 @@
 /* ==========================================================================
    1. Catppuccin Mocha (Dark)
    ========================================================================== */
-:root[data-glpi-theme="aurora-catppuccin-mocha"] {
+:root[data-glpi-theme="aurora-mocha"] {
   color-scheme: dark;
   --glpi-palette-color-1: #141420;
   --glpi-palette-color-2: #222335;
@@ -368,7 +368,7 @@
 /* ==========================================================================
    2. Catppuccin Latte (Light)
    ========================================================================== */
-:root[data-glpi-theme="aurora-catppuccin-latte"] {
+:root[data-glpi-theme="aurora-latte"] {
   color-scheme: light;
   --glpi-palette-color-1: #e6e9f2;
   --glpi-palette-color-2: #ffffff;

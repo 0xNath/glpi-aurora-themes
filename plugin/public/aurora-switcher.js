@@ -16,12 +16,12 @@
   const SAFE_VALUE_RE = /^(#[0-9a-fA-F]{6}|\d{1,3},\s*\d{1,3},\s*\d{1,3}|rgba\(\d{1,3},\s*\d{1,3},\s*\d{1,3},\s*0?\.\d+\))$/;
 
   const FALLBACK_PALETTES = [
-    { id: 'aurora-company', name: 'Company Brand', dark: true, swatches: ['#111827', '#1f2937', '#3b82f6', '#6366f1'] },
-    { id: 'aurora-catppuccin-mocha', name: 'Catppuccin Mocha', dark: true, swatches: ['#1e1e2e', '#313244', '#cba6f7', '#89b4fa'] },
-    { id: 'aurora-catppuccin-latte', name: 'Catppuccin Latte', dark: false, swatches: ['#eff1f5', '#dce0e8', '#8839ef', '#1e66f5'] },
-    { id: 'aurora-tokyo-night', name: 'Tokyo Night', dark: true, swatches: ['#1a1b26', '#24283b', '#7aa2f7', '#bb9af7'] },
-    { id: 'aurora-nord', name: 'Nord', dark: true, swatches: ['#2e3440', '#3b4252', '#88c0d0', '#81a1c1'] },
-    { id: 'aurora-dracula', name: 'Dracula', dark: true, swatches: ['#282a36', '#44475a', '#bd93f9', '#ff79c6'] }
+    { id: 'aurora-company', name: 'Company Brand', dark: true, swatches: ['#0b1120', '#1c2434', '#3b82f6', '#6366f1'] },
+    { id: 'aurora-mocha', name: 'Catppuccin Mocha', dark: true, swatches: ['#141420', '#222335', '#cba6f7', '#89b4fa'] },
+    { id: 'aurora-latte', name: 'Catppuccin Latte', dark: false, swatches: ['#e6e9f2', '#ffffff', '#7c3aed', '#1d4ed8'] },
+    { id: 'aurora-tokyo-night', name: 'Tokyo Night', dark: true, swatches: ['#12131d', '#1e2132', '#7aa2f7', '#bb9af7'] },
+    { id: 'aurora-nord', name: 'Nord', dark: true, swatches: ['#1e222b', '#2e3440', '#88c0d0', '#8fbcbb'] },
+    { id: 'aurora-dracula', name: 'Dracula', dark: true, swatches: ['#191a24', '#282a36', '#bd93f9', '#ff79c6'] }
   ];
 
   let appliedCustomProps = [];

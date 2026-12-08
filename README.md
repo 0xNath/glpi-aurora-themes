@@ -48,8 +48,8 @@ automatic website brand color extraction, and smooth micro-interactions for GLPI
 | Palette ID | Name | Mode | Accent colors |
 | --- | --- | --- | --- |
 | `aurora-company` | Company / Entity Brand | Dark or Light | Configured in plugin settings or auto-detected from website |
-| `aurora-catppuccin-mocha` | Catppuccin Mocha | Dark | Mauve `#cba6f7` & Blue `#89b4fa` |
-| `aurora-catppuccin-latte` | Catppuccin Latte | Light | Mauve `#8839ef` & Blue `#1e66f5` |
+| `aurora-mocha` | Catppuccin Mocha | Dark | Mauve `#cba6f7` & Blue `#89b4fa` |
+| `aurora-latte` | Catppuccin Latte | Light | Mauve `#7c3aed` & Blue `#1d4ed8` |
 | `aurora-tokyo-night` | Tokyo Night | Dark | Electric Blue `#7aa2f7` & Violet `#bb9af7` |
 | `aurora-nord` | Nord | Dark | Frost Cyan `#88c0d0` & Ice `#81a1c1` |
 | `aurora-dracula` | Dracula | Dark | Purple `#bd93f9` & Pink `#ff79c6` |

@@ -120,8 +120,9 @@ final class Settings
     {
         $raw = self::raw();
         $baseMode = $raw['company_base_mode'] === 'light' ? 'light' : 'dark';
-        $globalDefault = PaletteRegistry::isValid($raw['global_default_palette'], true)
-            ? $raw['global_default_palette']
+        $rawGlobal = PaletteRegistry::normalizeLegacyId($raw['global_default_palette']);
+        $globalDefault = PaletteRegistry::isValid($rawGlobal, true)
+            ? $rawGlobal
             : '';
         $defaultListSort = array_key_exists($raw['default_list_sort'], self::LIST_SORT_MODES)
             ? $raw['default_list_sort']
@@ -167,7 +168,7 @@ final class Settings
                 continue;
             }
             $pid = (int) $profileId;
-            $palette = is_string($entry['palette'] ?? null) ? trim($entry['palette']) : '';
+            $palette = is_string($entry['palette'] ?? null) ? PaletteRegistry::normalizeLegacyId($entry['palette']) : '';
             if (!PaletteRegistry::isValid($palette, true)) {
                 $palette = '';
             }
@@ -229,7 +230,7 @@ final class Settings
                 continue;
             }
             $eid = (int) $entityId;
-            $palette = is_string($entry['palette'] ?? null) ? trim($entry['palette']) : '';
+            $palette = is_string($entry['palette'] ?? null) ? PaletteRegistry::normalizeLegacyId($entry['palette']) : '';
             if (!PaletteRegistry::isValid($palette, true)) {
                 $palette = '';
             }

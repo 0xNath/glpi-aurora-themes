@@ -594,6 +594,14 @@ assertTrue(
     str_contains($designCss, '.timeline-content:not(.t-right)') && str_contains($designCss, '.timeline-content.t-right'),
     'aurora-design.css must preserve squared speech-bubble arrow corners on .timeline-content'
 );
+assertTrue(
+    !preg_match('/\.global-search\s+\.input-group\s*[,{]/', $designCss),
+    'aurora-design.css must not wrap .global-search .input-group with a duplicate outer border'
+);
+assertTrue(
+    str_contains($designCss, '.select2-selection__choice__remove') && str_contains($designCss, '.accordion-button::after') && str_contains($designCss, '.fileupload .dropzone'),
+    'aurora-design.css must fix Select2 remove button, dark accordion chevron, and fileupload dropzone'
+);
 
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

@@ -910,4 +910,16 @@
   --bs-link-color: var(--tblr-link-color);
   --bs-link-hover-color: var(--tblr-link-hover-color);
   --glpi-hover-bg: var(--aurora-hover-bg);
+  --tblr-bg-forms: var(--tblr-input-bg);
+  --tblr-active-bg: var(--tblr-bg-surface-tertiary);
+  --tblr-accordion-bg: transparent;
+  --tblr-accordion-color: var(--tblr-body-color);
+  --tblr-accordion-active-bg: var(--tblr-bg-surface-secondary);
+  --tblr-accordion-active-color: var(--tblr-heading-color);
+  --tblr-accordion-border-color: var(--tblr-border-color);
+  --bs-accordion-bg: transparent;
+  --bs-accordion-color: var(--tblr-body-color);
+  --bs-accordion-active-bg: var(--tblr-bg-surface-secondary);
+  --bs-accordion-active-color: var(--tblr-heading-color);
+  --bs-accordion-border-color: var(--tblr-border-color);
 }

@@ -576,5 +576,24 @@ foreach (['company-dark' => $darkScss, 'company-light' => $lightScss] as $label 
     assertTrue($wcagRatio($v['--aurora-th-fg'] ?? '#000000', $v['--aurora-th-bg'] ?? '#000000') >= 7.0, "{$label}: table header contrast must be >= 7.0:1");
 }
 
+// 12. Regression guards for joined corners (.btn-group, .input-group, .tab-content, .timeline-content)
+$designCss = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-design.css');
+assertTrue(
+    !preg_match('/\.btn-primary\s*\{[^}]*\bborder-radius\s*:/s', $designCss),
+    'aurora-design.css must not hardcode border-radius on .btn-primary (breaks .btn-group split buttons)'
+);
+assertTrue(
+    !preg_match('/\.select2-selection--single[^{]*\{[^}]*\bborder-radius\s*:/s', $designCss),
+    'aurora-design.css must not hardcode border-radius on .select2-selection--single (breaks .input-group)'
+);
+assertTrue(
+    !preg_match('/\]\s*\.card\s*\{[^}]*\bborder-radius\s*:/s', $designCss),
+    'aurora-design.css must use --tblr-card-border-radius instead of hardcoding border-radius on .card (breaks .tab-content)'
+);
+assertTrue(
+    str_contains($designCss, '.timeline-content:not(.t-right)') && str_contains($designCss, '.timeline-content.t-right'),
+    'aurora-design.css must preserve squared speech-bubble arrow corners on .timeline-content'
+);
+
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

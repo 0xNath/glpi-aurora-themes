@@ -13,8 +13,12 @@
   --tblr-font-sans-serif: var(--aurora-font-sans);
   --tblr-body-font-family: var(--aurora-font-sans);
   --tblr-font-monospace: var(--aurora-font-mono);
-  --tblr-border-radius: 0.55rem;
-  --tblr-border-radius-lg: 0.85rem;
+  --tblr-border-radius: 0.5rem;
+  --bs-border-radius: 0.5rem;
+  --tblr-border-radius-lg: 0.75rem;
+  --bs-border-radius-lg: 0.75rem;
+  --tblr-card-border-radius: 0.75rem;
+  --bs-card-border-radius: 0.75rem;
 }
 
 /* ==========================================================================
@@ -195,7 +199,6 @@
   border-color: var(--tblr-primary);
   color: var(--tblr-primary-fg);
   font-weight: 600;
-  border-radius: 0.55rem;
 }
 
 :root[data-glpi-theme^="aurora-"] .btn-primary:hover,
@@ -290,8 +293,12 @@
   background-color: var(--tblr-card-bg);
   color: var(--tblr-body-color);
   border: 1px solid var(--tblr-border-color);
-  border-radius: 0.85rem;
   box-shadow: var(--aurora-card-shadow);
+}
+
+:root[data-glpi-theme^="aurora-"] .card.tab-content,
+:root[data-glpi-theme^="aurora-"] .tab-content {
+  border-top-left-radius: 0;
 }
 
 :root[data-glpi-theme^="aurora-"] .card-header,
@@ -332,7 +339,6 @@
 :root[data-glpi-theme^="aurora-"] .nav-tabs .nav-link {
   color: var(--glpi-tabs-fg, var(--tblr-secondary));
   font-weight: 500;
-  border-radius: 0.5rem 0.5rem 0 0;
 }
 
 :root[data-glpi-theme^="aurora-"] .nav-tabs .nav-link:hover {
@@ -340,7 +346,7 @@
   background-color: var(--aurora-hover-bg);
 }
 
-:root[data-glpi-theme^="aurora-"] .nav-tabs .nav-link.active {
+:root[data-glpi-theme^="aurora-"] .nav-tabs:not(#tabspanel) .nav-link.active {
   background-color: var(--glpi-tabs-active-bg, var(--tblr-bg-surface));
   color: var(--glpi-tabs-active-fg, var(--tblr-heading-color));
   border-color: var(--tblr-border-color);
@@ -348,7 +354,7 @@
   font-weight: 600;
 }
 
-/* Inputs, Select2 & checkboxes */
+/* Inputs, Select2 & checkboxes (preserve Bootstrap/GLPI .input-group joined radii) */
 :root[data-glpi-theme^="aurora-"] .form-control,
 :root[data-glpi-theme^="aurora-"] .form-select,
 :root[data-glpi-theme^="aurora-"] .select2-container--default .select2-selection--single,
@@ -358,7 +364,6 @@
   background-color: var(--tblr-input-bg);
   color: var(--tblr-body-color);
   border-color: var(--tblr-input-border-color);
-  border-radius: 0.5rem;
 }
 
 :root[data-glpi-theme^="aurora-"] .select2-container--default .select2-selection--single .select2-selection__rendered,
@@ -391,8 +396,16 @@
    7. ITIL Timeline, Badges, List Groups & Scrollbars
    ========================================================================== */
 :root[data-glpi-theme^="aurora-"] .itil-timeline .timeline-item .timeline-content {
-  border-radius: 0.8rem;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+}
+
+/* Preserve GLPI speech-bubble arrow alignment on timeline items */
+:root[data-glpi-theme^="aurora-"] .timeline-item .timeline-content:not(.t-right) {
+  border-top-left-radius: 0 !important;
+}
+
+:root[data-glpi-theme^="aurora-"] .timeline-item .timeline-content.t-right {
+  border-top-right-radius: 0 !important;
 }
 
 :root[data-glpi-theme^="aurora-"] .badge,

@@ -398,6 +398,59 @@
     toggleLabel.appendChild(toggleCheckbox);
     toggleLabel.appendChild(toggleText);
     footer.appendChild(toggleLabel);
+
+    // Aesthetic client-side list sorting selector (if aurora-list-sort.js is loaded).
+    if (window.AuroraListSort && Array.isArray(window.AuroraListSort.VALID_MODES)) {
+      const sortApi = window.AuroraListSort;
+      const sortRow = document.createElement('div');
+      sortRow.className = 'aurora-switcher__sort-row';
+
+      const sortHeader = document.createElement('div');
+      sortHeader.className = 'aurora-switcher__sort-header';
+
+      const sortTitle = document.createElement('label');
+      sortTitle.setAttribute('for', 'aurora-switcher-sort-select');
+      sortTitle.textContent = 'List order (visual)';
+      sortHeader.appendChild(sortTitle);
+
+      const resetUsageBtn = document.createElement('button');
+      resetUsageBtn.type = 'button';
+      resetUsageBtn.className = 'aurora-switcher__reset-usage';
+      resetUsageBtn.textContent = 'Reset history';
+      resetUsageBtn.addEventListener('click', function () {
+        sortApi.clearUsage();
+      });
+      sortHeader.appendChild(resetUsageBtn);
+
+      const sortSelect = document.createElement('select');
+      sortSelect.id = 'aurora-switcher-sort-select';
+      sortSelect.className = 'aurora-switcher__sort-select';
+
+      sortApi.VALID_MODES.forEach(function (modeKey) {
+        const opt = document.createElement('option');
+        opt.value = modeKey;
+        opt.textContent = (sortApi.MODE_LABELS && sortApi.MODE_LABELS[modeKey]) || modeKey;
+        sortSelect.appendChild(opt);
+      });
+
+      function syncSortUi() {
+        const activeMode = sortApi.getMode();
+        sortSelect.value = activeMode;
+        const showReset = activeMode === 'most_used' || activeMode === 'recently_used';
+        resetUsageBtn.style.display = showReset ? 'inline' : 'none';
+      }
+
+      sortSelect.addEventListener('change', function () {
+        sortApi.setMode(sortSelect.value);
+        syncSortUi();
+      });
+
+      syncSortUi();
+      sortRow.appendChild(sortHeader);
+      sortRow.appendChild(sortSelect);
+      footer.appendChild(sortRow);
+    }
+
     panel.appendChild(footer);
 
     function setOpen(open) {

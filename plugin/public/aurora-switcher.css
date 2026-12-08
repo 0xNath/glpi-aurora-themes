@@ -129,12 +129,49 @@
 
 .aurora-switcher__footer {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 0.5rem;
   margin-top: 0.5rem;
-  padding: 0.5rem 0.4rem 0.15rem;
+  padding: 0.55rem 0.4rem 0.15rem;
   border-top: 1px solid var(--tblr-border-color, rgba(128, 128, 128, 0.2));
   font-size: 0.8rem;
+}
+
+.aurora-switcher__sort-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.aurora-switcher__sort-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tblr-muted, #888);
+}
+
+.aurora-switcher__sort-select {
+  width: 100%;
+  padding: 0.3rem 0.45rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--tblr-input-border-color, rgba(128, 128, 128, 0.35));
+  background-color: var(--tblr-input-bg, var(--tblr-bg-surface, #ffffff));
+  color: var(--tblr-body-color, inherit);
+  font-size: 0.8rem;
+}
+
+.aurora-switcher__reset-usage {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--tblr-link-color, #7aa2f7);
+  font-size: 0.72rem;
+  cursor: pointer;
+  text-decoration: underline;
 }
 
 .aurora-switcher__toggle {

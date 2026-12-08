@@ -8,6 +8,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Aesthetic client-side list sorting** (`public/aurora-list-sort.js`, topbar quick-switcher,
+  and **Setup > Plugins > Aurora Themes**): purely visual ordering for GLPI navigation menus,
+  submenus, non-GridStack card grids (via pure CSS `order` with zero DOM mutations), and
+  flat non-form list tables (reversible via saved original indices). Supports **GLPI Default**,
+  **Alphabetical (A -> Z)** (natural numeric & accent-aware collation), **Reverse (Z -> A)**,
+  **Most used first**, and **Recently used first** using privacy-friendly local click counts
+  in `localStorage` (capped at 250 entries, with one-click history reset).
+- **JavaScript unit test suite** (`plugin/tests/list-sort.test.mjs`), executed by
+  `./scripts/test-all.sh` and CI.
 - **Modern GLPI 11/12 UI/UX & Typography redesign** (`public/aurora-design.css`): geometric
   system-UI typography with optical smoothing and `tabular-nums` in tables/KPIs/badges,
   opaque high-contrast sticky table headers (`0.72rem` bold uppercase), translucent glass
@@ -24,6 +33,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--tblr-light`, inverted `--tblr-gray-50..900`, and GLPI 11/12 `--glpi-tabs-*` /
   `--glpi-timeline-*` tokens with GLPI's `_palette_dark.scss` architecture (fixing 1.35:1
   contrast on Dracula and 1.36:1 on Nord search headers and toolbar buttons).
+- **Joined corners & component polish**: preserved flush corners on `.tab-content`,
+  `.timeline-content` speech bubbles, `.btn-group` split buttons, and `.input-group` +
+  Select2, plus fixed Select2 remove buttons, dark accordion chevrons, `.btn-close`,
+  `.fileupload` dropzone, Flatpickr, TinyMCE, and pagination.
 
 ## [1.2.0] - 2026-12-09
 

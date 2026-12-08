@@ -1,0 +1,583 @@
+/*
+ * Aurora Themes for GLPI 11 & 12 — Purely Aesthetic Client-Side List Sorting
+ *
+ * Non-destructive visual ordering for GLPI navigation menus, card grids, and non-form
+ * list tables. Uses CSS `order` for flex/grid containers (zero DOM mutations) and
+ * reversible `appendChild` with saved original indices for flat, non-form tables.
+ *
+ * Usage frequency & recency are stored strictly locally in the browser's localStorage
+ * (capped at 250 keys) and never sent to any server.
+ *
+ * CSP-safe vanilla JavaScript: zero dependencies, no eval, no innerHTML.
+ */
+(function (rootScope) {
+  'use strict';
+
+  const STORAGE_SORT_KEY = 'aurora_themes_list_sort';
+  const STORAGE_USAGE_KEY = 'aurora_themes_usage_v1';
+  const MAX_USAGE_ENTRIES = 250;
+  const MAX_TABLE_ROWS = 500;
+
+  const VALID_MODES = ['default', 'alpha_asc', 'alpha_desc', 'most_used', 'recently_used'];
+
+  const MODE_LABELS = {
+    default: 'GLPI Default',
+    alpha_asc: 'Alphabetical (A -> Z)',
+    alpha_desc: 'Reverse (Z -> A)',
+    most_used: 'Most used first',
+    recently_used: 'Recently used first'
+  };
+
+  const collator = typeof Intl !== 'undefined' && typeof Intl.Collator === 'function'
+    ? new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+    : { compare: function (a, b) { return String(a).localeCompare(String(b)); } };
+
+  /**
+   * Normalize a link href or label into a stable, compact usage tracking key.
+   */
+  function normalizeUsageKey(href, fallbackLabel) {
+    if (typeof href === 'string' && href.trim() !== '') {
+      const trimmed = href.trim();
+      if (trimmed.charAt(0) === '#') {
+        return 'hash:' + trimmed.toLowerCase();
+      }
+      try {
+        const u = new URL(trimmed, 'https://glpi.local');
+        // Strip volatile pagination/sort/CSRF params so usage aggregates per item/section.
+        const keep = [];
+        u.searchParams.forEach(function (val, key) {
+          const lk = key.toLowerCase();
+          if (lk === 'id' || lk === 'itemtype' || lk === 'forcetab' || lk === 'menu') {
+            keep.push(lk + '=' + val);
+          }
+        });
+        keep.sort();
+        const path = u.pathname.replace(/\/+$/, '') || '/';
+        return 'url:' + path + (keep.length > 0 ? '?' + keep.join('&') : '');
+      } catch (_err) {
+        // Fall through to label key.
+      }
+    }
+    const clean = String(fallbackLabel || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    return clean ? 'label:' + clean.slice(0, 80) : '';
+  }
+
+  /**
+   * Pure deterministic ordering function (tested directly under Node).
+   *
+   * @param {Array<{key: string, label: string, origIndex: number}>} items
+   * @param {string} mode
+   * @param {Record<string, {count: number, lastUsed: number}>} usageMap
+   * @returns {Array<{key: string, label: string, origIndex: number}>}
+   */
+  function computeOrder(items, mode, usageMap) {
+    const list = items.slice();
+    const safeMode = VALID_MODES.indexOf(mode) !== -1 ? mode : 'default';
+    const usage = usageMap && typeof usageMap === 'object' ? usageMap : {};
+
+    if (safeMode === 'default') {
+      list.sort(function (a, b) {
+        return a.origIndex - b.origIndex;
+      });
+      return list;
+    }
+
+    if (safeMode === 'alpha_asc') {
+      list.sort(function (a, b) {
+        const cmp = collator.compare(a.label, b.label);
+        return cmp !== 0 ? cmp : (a.origIndex - b.origIndex);
+      });
+      return list;
+    }
+
+    if (safeMode === 'alpha_desc') {
+      list.sort(function (a, b) {
+        const cmp = collator.compare(b.label, a.label);
+        return cmp !== 0 ? cmp : (a.origIndex - b.origIndex);
+      });
+      return list;
+    }
+
+    if (safeMode === 'most_used') {
+      list.sort(function (a, b) {
+        const ua = usage[a.key] || { count: 0, lastUsed: 0 };
+        const ub = usage[b.key] || { count: 0, lastUsed: 0 };
+        if (ub.count !== ua.count) {
+          return ub.count - ua.count;
+        }
+        if (ub.lastUsed !== ua.lastUsed) {
+          return ub.lastUsed - ua.lastUsed;
+        }
+        const cmp = collator.compare(a.label, b.label);
+        return cmp !== 0 ? cmp : (a.origIndex - b.origIndex);
+      });
+      return list;
+    }
+
+    // recently_used
+    list.sort(function (a, b) {
+      const ua = usage[a.key] || { count: 0, lastUsed: 0 };
+      const ub = usage[b.key] || { count: 0, lastUsed: 0 };
+      if (ub.lastUsed !== ua.lastUsed) {
+        return ub.lastUsed - ua.lastUsed;
+      }
+      if (ub.count !== ua.count) {
+        return ub.count - ua.count;
+      }
+      const cmp = collator.compare(a.label, b.label);
+      return cmp !== 0 ? cmp : (a.origIndex - b.origIndex);
+    });
+    return list;
+  }
+
+  /**
+   * Prune usage map to MAX_USAGE_ENTRIES keeping highest-count / most-recent keys.
+   */
+  function pruneUsageMap(usageMap) {
+    const keys = Object.keys(usageMap);
+    if (keys.length <= MAX_USAGE_ENTRIES) {
+      return usageMap;
+    }
+    keys.sort(function (a, b) {
+      const ua = usageMap[a] || { count: 0, lastUsed: 0 };
+      const ub = usageMap[b] || { count: 0, lastUsed: 0 };
+      if (ub.count !== ua.count) {
+        return ub.count - ua.count;
+      }
+      return ub.lastUsed - ua.lastUsed;
+    });
+    const pruned = {};
+    keys.slice(0, MAX_USAGE_ENTRIES).forEach(function (k) {
+      pruned[k] = usageMap[k];
+    });
+    return pruned;
+  }
+
+  /**
+   * Record one interaction for a key inside an in-memory usage map (pure helper).
+   */
+  function recordUsageEntry(usageMap, key, nowMs) {
+    if (!key) {
+      return usageMap;
+    }
+    const next = Object.assign({}, usageMap);
+    const prev = next[key] || { count: 0, lastUsed: 0 };
+    next[key] = {
+      count: (Number(prev.count) || 0) + 1,
+      lastUsed: Number(nowMs) || Date.now()
+    };
+    return pruneUsageMap(next);
+  }
+
+  // Export pure helpers for Node unit tests without requiring a DOM.
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+      VALID_MODES: VALID_MODES,
+      MODE_LABELS: MODE_LABELS,
+      normalizeUsageKey: normalizeUsageKey,
+      computeOrder: computeOrder,
+      pruneUsageMap: pruneUsageMap,
+      recordUsageEntry: recordUsageEntry
+    };
+  }
+
+  // Browser runtime below.
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return;
+  }
+
+  let currentMode = 'default';
+  let serverConfig = {
+    defaultMode: 'default',
+    scopes: { menus: true, cards: true, tables: true }
+  };
+  let isApplying = false;
+  let scheduledTimer = null;
+
+  function loadServerConfig() {
+    const meta = document.querySelector('meta[name="aurora-themes-list-sort"]');
+    if (!meta) {
+      return;
+    }
+    try {
+      const parsed = JSON.parse(meta.getAttribute('content') || '');
+      if (parsed && typeof parsed === 'object') {
+        if (VALID_MODES.indexOf(parsed.defaultMode) !== -1) {
+          serverConfig.defaultMode = parsed.defaultMode;
+        }
+        if (parsed.scopes && typeof parsed.scopes === 'object') {
+          serverConfig.scopes = {
+            menus: parsed.scopes.menus !== false,
+            cards: parsed.scopes.cards !== false,
+            tables: parsed.scopes.tables !== false
+          };
+        }
+      }
+    } catch (_err) {
+      // Fail open with defaults.
+    }
+  }
+
+  function loadUsageMap() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_USAGE_KEY);
+      if (!raw) {
+        return {};
+      }
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_err) {
+      return {};
+    }
+  }
+
+  function saveUsageMap(map) {
+    try {
+      window.localStorage.setItem(STORAGE_USAGE_KEY, JSON.stringify(pruneUsageMap(map)));
+    } catch (_err) {
+      // Ignore storage quota/privacy errors.
+    }
+  }
+
+  function loadSavedMode() {
+    try {
+      const stored = window.localStorage.getItem(STORAGE_SORT_KEY);
+      if (stored && VALID_MODES.indexOf(stored) !== -1) {
+        return stored;
+      }
+    } catch (_err) {
+      // Ignore storage errors.
+    }
+    return serverConfig.defaultMode;
+  }
+
+  function extractItemLabel(el) {
+    const titleEl = el.querySelector('.nav-link-title, .card-title, a, h3, h4, h5');
+    const text = (titleEl ? titleEl.textContent : el.textContent) || '';
+    return text.replace(/\s+/g, ' ').trim();
+  }
+
+  function extractItemHref(el) {
+    if (el.tagName === 'A') {
+      return el.getAttribute('href') || '';
+    }
+    const link = el.querySelector('a[href]');
+    return link ? (link.getAttribute('href') || '') : '';
+  }
+
+  /**
+   * Pure CSS `order` sorting for flex/grid containers (zero DOM node movement).
+   */
+  function sortFlexContainer(container, childElements, mode, usageMap) {
+    if (!childElements || childElements.length < 2) {
+      return;
+    }
+
+    const items = [];
+    childElements.forEach(function (el, idx) {
+      if (el.hasAttribute('data-aurora-sort-ignore')) {
+        return;
+      }
+      if (!el.hasAttribute('data-aurora-orig-idx')) {
+        el.setAttribute('data-aurora-orig-idx', String(idx));
+      }
+      const origIndex = parseInt(el.getAttribute('data-aurora-orig-idx') || String(idx), 10);
+      const label = extractItemLabel(el);
+      const href = extractItemHref(el);
+      items.push({
+        el: el,
+        key: normalizeUsageKey(href, label),
+        label: label,
+        origIndex: origIndex
+      });
+    });
+
+    if (items.length < 2) {
+      return;
+    }
+
+    if (mode === 'default') {
+      items.forEach(function (item) {
+        item.el.style.removeProperty('order');
+      });
+      if (container.getAttribute('data-aurora-flex-applied') === '1') {
+        container.style.removeProperty('display');
+        container.style.removeProperty('flex-direction');
+        container.removeAttribute('data-aurora-flex-applied');
+      }
+      return;
+    }
+
+    // Ensure container is flex or grid so CSS `order` takes effect cleanly.
+    const computed = window.getComputedStyle(container).display;
+    if (computed !== 'flex' && computed !== 'inline-flex' && computed !== 'grid' && computed !== 'inline-grid') {
+      container.style.display = 'flex';
+      container.style.flexDirection = 'column';
+      container.setAttribute('data-aurora-flex-applied', '1');
+    }
+
+    const ordered = computeOrder(items, mode, usageMap);
+    ordered.forEach(function (item, rank) {
+      // Start at 1 so brand headers / pinned elements with default order:0 stay at the top.
+      item.el.style.order = String(rank + 1);
+    });
+  }
+
+  /**
+   * Strict guard ensuring we NEVER sort GLPI form layout tables, merged tables,
+   * modal tables, or Aurora's own admin config tables.
+   */
+  function isSafeListTable(table) {
+    if (!(table instanceof HTMLTableElement)) {
+      return false;
+    }
+    if (
+      table.hasAttribute('data-aurora-sort-ignore')
+      || table.closest('#aurora-config-root, #aurora-entity-tab, #aurora-profile-tab, .modal, .aurora-switcher')
+    ) {
+      return false;
+    }
+
+    const tbody = table.tBodies && table.tBodies.length === 1 ? table.tBodies[0] : null;
+    if (!tbody || tbody.rows.length < 2 || tbody.rows.length > MAX_TABLE_ROWS) {
+      return false;
+    }
+
+    // Skip tables with editable form inputs (other than GLPI mass-action checkboxes).
+    const formInputs = tbody.querySelectorAll('input:not([type="checkbox"]):not([type="hidden"]), select, textarea');
+    if (formInputs.length > 0) {
+      return false;
+    }
+
+    // Skip grouped/merged rows that rely on rowspan or colspan layout.
+    for (let i = 0; i < tbody.rows.length; i++) {
+      const cells = tbody.rows[i].cells;
+      for (let j = 0; j < cells.length; j++) {
+        if (cells[j].rowSpan > 1 || cells[j].colSpan > 1) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  function extractRowLabel(row) {
+    // Prefer the primary linked text (e.g. ticket title / item name) when present, skipping bare #IDs.
+    const links = row.querySelectorAll('a');
+    for (let i = 0; i < links.length; i++) {
+      const txt = (links[i].textContent || '').replace(/\s+/g, ' ').trim();
+      if (txt && !/^#?\d+$/.test(txt)) {
+        return txt;
+      }
+    }
+    // Otherwise pick the first non-checkbox cell with meaningful text (preferring title column over numeric ID).
+    let fallback = '';
+    for (let i = 0; i < row.cells.length; i++) {
+      const txt = (row.cells[i].textContent || '').replace(/\s+/g, ' ').trim();
+      if (!txt) {
+        continue;
+      }
+      if (!fallback) {
+        fallback = txt;
+      }
+      if (!/^#?\d+$/.test(txt)) {
+        return txt;
+      }
+    }
+    return fallback;
+  }
+
+  function sortSafeTable(table, mode, usageMap) {
+    if (!isSafeListTable(table)) {
+      return;
+    }
+    const tbody = table.tBodies[0];
+    const rows = Array.prototype.slice.call(tbody.rows);
+    const items = rows.map(function (row, idx) {
+      if (!row.hasAttribute('data-aurora-orig-idx')) {
+        row.setAttribute('data-aurora-orig-idx', String(idx));
+      }
+      const origIndex = parseInt(row.getAttribute('data-aurora-orig-idx') || String(idx), 10);
+      const label = extractRowLabel(row);
+      const href = extractItemHref(row);
+      return {
+        el: row,
+        key: normalizeUsageKey(href, label),
+        label: label,
+        origIndex: origIndex
+      };
+    });
+
+    const ordered = computeOrder(items, mode, usageMap);
+    // Avoid touching DOM if already in target order.
+    let changed = false;
+    for (let i = 0; i < ordered.length; i++) {
+      if (tbody.rows[i] !== ordered[i].el) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) {
+      return;
+    }
+    ordered.forEach(function (item) {
+      tbody.appendChild(item.el);
+    });
+  }
+
+  function applyAll() {
+    if (isApplying) {
+      return;
+    }
+    isApplying = true;
+    try {
+      const usageMap = loadUsageMap();
+
+      // 1. Navigation menus & submenus (pure CSS `order`)
+      if (serverConfig.scopes.menus) {
+        // GLPI 11/12 sidebar nav lists (ul.navbar-nav) & direct nav-link lists (e.g. preview.html aside.navbar)
+        document.querySelectorAll('aside.navbar .navbar-nav, .navbar-vertical .navbar-nav, .navbar-vertical .dropdown-menu').forEach(function (nav) {
+          if (nav.closest('.aurora-switcher')) {
+            return;
+          }
+          const children = Array.prototype.slice.call(nav.children).filter(function (c) {
+            return c.matches('.nav-item, .dropdown-item, a.nav-link');
+          });
+          sortFlexContainer(nav, children, currentMode, usageMap);
+        });
+
+        // Standalone aside.navbar containing direct a.nav-link children (no nested .navbar-nav)
+        document.querySelectorAll('aside.navbar').forEach(function (aside) {
+          if (aside.querySelector('.navbar-nav')) {
+            return;
+          }
+          const links = Array.prototype.slice.call(aside.children).filter(function (c) {
+            return c.matches('a.nav-link');
+          });
+          sortFlexContainer(aside, links, currentMode, usageMap);
+        });
+      }
+
+      // 2. Helpdesk / service catalog & non-GridStack card grids (pure CSS `order`)
+      if (serverConfig.scopes.cards) {
+        document.querySelectorAll('.service-catalog .row, .aurora-sortable-cards, .dashboard > .grid').forEach(function (grid) {
+          if (grid.closest('.grid-stack') || grid.classList.contains('grid-stack')) {
+            return;
+          }
+          const cards = Array.prototype.slice.call(grid.children).filter(function (c) {
+            return c.matches('.card, [class*="col-"]') && !c.hasAttribute('data-aurora-sort-ignore');
+          });
+          sortFlexContainer(grid, cards, currentMode, usageMap);
+        });
+      }
+
+      // 3. Flat, non-form list tables (reversible DOM row reordering)
+      if (serverConfig.scopes.tables) {
+        document.querySelectorAll('table.search-results, table.table').forEach(function (table) {
+          sortSafeTable(table, currentMode, usageMap);
+        });
+      }
+    } finally {
+      isApplying = false;
+    }
+  }
+
+  function scheduleApply() {
+    if (scheduledTimer !== null) {
+      window.clearTimeout(scheduledTimer);
+    }
+    scheduledTimer = window.setTimeout(function () {
+      scheduledTimer = null;
+      applyAll();
+    }, 60);
+  }
+
+  function setMode(mode) {
+    if (VALID_MODES.indexOf(mode) === -1) {
+      return;
+    }
+    currentMode = mode;
+    try {
+      window.localStorage.setItem(STORAGE_SORT_KEY, mode);
+    } catch (_err) {
+      // Ignore storage errors.
+    }
+    applyAll();
+  }
+
+  function clearUsage() {
+    try {
+      window.localStorage.removeItem(STORAGE_USAGE_KEY);
+    } catch (_err) {
+      // Ignore storage errors.
+    }
+    applyAll();
+  }
+
+  function init() {
+    loadServerConfig();
+    currentMode = loadSavedMode();
+
+    // Track local clicks on GLPI navigation items, catalog cards, and list links.
+    document.addEventListener('click', function (ev) {
+      const target = ev.target;
+      if (!(target instanceof Element) || target.closest('.aurora-switcher')) {
+        return;
+      }
+      const interactive = target.closest(
+        'aside.navbar a.nav-link, .navbar-vertical a.dropdown-item, .service-catalog a, table.search-results tbody a, table.table tbody a, .aurora-interactive-card'
+      );
+      if (!interactive) {
+        return;
+      }
+      const href = extractItemHref(interactive);
+      const label = extractItemLabel(interactive);
+      const key = normalizeUsageKey(href, label);
+      if (!key) {
+        return;
+      }
+      const updated = recordUsageEntry(loadUsageMap(), key, Date.now());
+      saveUsageMap(updated);
+
+      if (currentMode === 'most_used' || currentMode === 'recently_used') {
+        scheduleApply();
+      }
+    }, true);
+
+    applyAll();
+
+    // Re-apply cleanly when GLPI injects dynamic menus, AJAX tabs, or search results.
+    if (typeof MutationObserver !== 'undefined' && document.body) {
+      const observer = new MutationObserver(function (mutations) {
+        if (isApplying || currentMode === 'default') {
+          return;
+        }
+        const relevant = mutations.some(function (m) {
+          return m.type === 'childList' && m.addedNodes.length > 0;
+        });
+        if (relevant) {
+          scheduleApply();
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
+  rootScope.AuroraListSort = {
+    VALID_MODES: VALID_MODES,
+    MODE_LABELS: MODE_LABELS,
+    getMode: function () { return currentMode; },
+    setMode: setMode,
+    clearUsage: clearUsage,
+    applyAll: applyAll,
+    computeOrder: computeOrder,
+    normalizeUsageKey: normalizeUsageKey
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

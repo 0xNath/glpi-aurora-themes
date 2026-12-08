@@ -18,8 +18,11 @@ if command -v node >/dev/null 2>&1; then
     node --check "${jsfile}"
     echo "OK: ${jsfile#${ROOT_DIR}/}"
   done < <(find "${ROOT_DIR}/plugin/public" -type f -name '*.js' -print0 | sort -z)
+
+  echo "==> JavaScript unit tests"
+  node --test "${ROOT_DIR}/plugin/tests/"*.test.mjs
 else
-  echo "WARNING: node not found; skipping JS syntax checks" >&2
+  echo "WARNING: node not found; skipping JS syntax and unit checks" >&2
 fi
 
 echo "==> All Aurora Themes checks passed."

@@ -187,7 +187,47 @@ echo '</div>';
 
 echo '</div></div>';
 
-// --- Card 2: Per-Profile Theme & Company Color Rules ---
+// --- Card 2: Aesthetic Client-Side List Sorting ---
+echo '<div class="card mb-4">';
+echo '<div class="card-header"><h2 class="card-title h3 mb-0">Aesthetic List Sorting (Client-Side)</h2></div>';
+echo '<div class="card-body">';
+echo '<p class="text-secondary mb-3">Purely visual client-side ordering for GLPI menus, card grids, and non-form list tables. ';
+echo 'Never alters GLPI forms, pagination, or server data. Every user can choose their own preference in the topbar quick-switcher.</p>';
+echo '<input type="hidden" name="list_sort_submitted" value="1">';
+
+echo '<div class="row g-3 align-items-end">';
+echo '<div class="col-md-5">';
+echo '<label class="form-label" for="aurora-default-list-sort">Default list sorting mode</label>';
+echo '<select class="form-select" id="aurora-default-list-sort" name="default_list_sort">';
+foreach (Settings::LIST_SORT_MODES as $modeKey => $modeLabel) {
+    $sel = $config['default_list_sort'] === $modeKey ? ' selected' : '';
+    echo '<option value="' . $esc($modeKey) . '"' . $sel . '>' . $esc($modeLabel) . '</option>';
+}
+echo '</select>';
+echo '</div>';
+
+echo '<div class="col-md-7">';
+echo '<div class="form-label">Apply aesthetic sorting to</div>';
+echo '<div class="d-flex flex-wrap gap-3">';
+echo '<label class="form-check form-switch mb-0">';
+echo '<input class="form-check-input" type="checkbox" name="list_sort_menus" value="1"' . ($config['list_sort_menus'] ? ' checked' : '') . '>';
+echo '<span class="form-check-label">Navigation menus &amp; submenus (CSS order)</span>';
+echo '</label>';
+echo '<label class="form-check form-switch mb-0">';
+echo '<input class="form-check-input" type="checkbox" name="list_sort_cards" value="1"' . ($config['list_sort_cards'] ? ' checked' : '') . '>';
+echo '<span class="form-check-label">Helpdesk &amp; dashboard card grids (CSS order)</span>';
+echo '</label>';
+echo '<label class="form-check form-switch mb-0">';
+echo '<input class="form-check-input" type="checkbox" name="list_sort_tables" value="1"' . ($config['list_sort_tables'] ? ' checked' : '') . '>';
+echo '<span class="form-check-label">List tables (non-form rows)</span>';
+echo '</label>';
+echo '</div>';
+echo '</div>';
+echo '</div>';
+
+echo '</div></div>';
+
+// --- Card 3: Per-Profile Theme & Company Color Rules ---
 echo '<div class="card mb-4">';
 echo '<div class="card-header"><h2 class="card-title h3 mb-0">Per-Profile Theme &amp; Color Adaptation</h2></div>';
 echo '<div class="table-responsive">';

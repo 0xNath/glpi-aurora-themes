@@ -60,6 +60,23 @@ final class ConfigForm
             $globalDefault = '';
         }
 
+        $defaultListSort = is_string($post['default_list_sort'] ?? null)
+            ? trim($post['default_list_sort'])
+            : 'default';
+        if (!array_key_exists($defaultListSort, Settings::LIST_SORT_MODES)) {
+            $errors[] = 'Invalid default list sorting mode selected.';
+            $defaultListSort = 'default';
+        }
+        $listSortMenus = array_key_exists('list_sort_submitted', $post)
+            ? (!empty($post['list_sort_menus']) ? '1' : '0')
+            : '1';
+        $listSortCards = array_key_exists('list_sort_submitted', $post)
+            ? (!empty($post['list_sort_cards']) ? '1' : '0')
+            : '1';
+        $listSortTables = array_key_exists('list_sort_submitted', $post)
+            ? (!empty($post['list_sort_tables']) ? '1' : '0')
+            : '1';
+
         $validProfileSet = array_fill_keys($validProfileIds, true);
         $rawProfiles = is_array($post['profiles'] ?? null) ? $post['profiles'] : [];
         $profileRules = [];
@@ -99,6 +116,10 @@ final class ConfigForm
                 'company_sidebar_fg'     => $validatedColors['company_sidebar_fg'],
                 'global_default_palette' => $globalDefault,
                 'profile_rules'          => $encodedRules,
+                'default_list_sort'      => $defaultListSort,
+                'list_sort_menus'        => $listSortMenus,
+                'list_sort_cards'        => $listSortCards,
+                'list_sort_tables'       => $listSortTables,
             ],
             'errors' => $errors,
         ];

@@ -41,6 +41,10 @@ function plugin_aurorathemes_uninstall(): bool
 
         if (class_exists(\Config::class)) {
             \Config::deleteConfigurationValues(Settings::CONTEXT, array_keys(Settings::DEFAULTS));
+            $userKeys = array_keys(\Config::getConfigurationValues(Settings::USER_CONTEXT));
+            if ($userKeys !== []) {
+                \Config::deleteConfigurationValues(Settings::USER_CONTEXT, $userKeys);
+            }
         }
         Settings::reset();
     } catch (\Throwable $e) {

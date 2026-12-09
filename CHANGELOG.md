@@ -8,6 +8,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **User Preferences tab for aesthetic list sorting** (**My Settings > Aurora Themes** and
+  **Administration > Users > Aurora Themes** via `PreferenceTab` + `front/preference.form.php`):
+  lets each GLPI user opt in to visual list sorting, choose their preferred mode and scopes,
+  and reset local click history. Stored per user in `glpi_configs` (`context =
+  'plugin:aurorathemes:user'`) with zero custom SQL tables, synchronized with the topbar
+  quick-switcher via `ajax/preference.php`.
+- **Disabled by default in both global and user settings**: `list_sort_enabled` defaults to
+  disabled in **Setup > Plugins > Aurora Themes**, and each user's preference also defaults
+  to disabled so sorting remains completely inactive until enabled globally and opted into
+  by the user.
 - **Aesthetic client-side list sorting** (`public/aurora-list-sort.js`, topbar quick-switcher,
   and **Setup > Plugins > Aurora Themes**): purely visual ordering for GLPI navigation menus,
   submenus, non-GridStack card grids (via pure CSS `order` with zero DOM mutations), and

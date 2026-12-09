@@ -42,7 +42,43 @@ if ($uid <= 0) {
 
 $raw = file_get_contents('php://input');
 $data = is_string($raw) ? json_decode($raw, true) : null;
-if (!is_array($data) || !array_key_exists('palette', $data) || !is_string($data['palette'])) {
+if (!is_array($data)) {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'error' => 'Invalid JSON payload']);
+    return;
+}
+
+// Optional path: persist the logged-in user's visual list sorting mode from the topbar switcher.
+if (array_key_exists('list_sort_mode', $data) && !array_key_exists('palette', $data)) {
+    if (!is_string($data['list_sort_mode']) || !array_key_exists($data['list_sort_mode'], Settings::LIST_SORT_MODES)) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Invalid list sort mode']);
+        return;
+    }
+
+    $config = Settings::structured();
+    $userPref = Settings::userListSort($uid);
+    if (!$config['list_sort_enabled'] || !$userPref['enabled']) {
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'error' => 'List sorting is disabled']);
+        return;
+    }
+
+    $userPref['mode'] = $data['list_sort_mode'];
+    if (!Settings::saveUserListSort($uid, $userPref)) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Failed to save list sort preference']);
+        return;
+    }
+
+    echo json_encode([
+        'ok'        => true,
+        'list_sort' => Settings::resolveListSort($config, $userPref),
+    ]);
+    return;
+}
+
+if (!array_key_exists('palette', $data) || !is_string($data['palette'])) {
     http_response_code(400);
     echo json_encode(['ok' => false, 'error' => 'Invalid JSON payload']);
     return;

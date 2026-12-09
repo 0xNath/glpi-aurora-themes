@@ -399,8 +399,12 @@
     toggleLabel.appendChild(toggleText);
     footer.appendChild(toggleLabel);
 
-    // Aesthetic client-side list sorting selector (if aurora-list-sort.js is loaded).
-    if (window.AuroraListSort && Array.isArray(window.AuroraListSort.VALID_MODES)) {
+    // Aesthetic client-side list sorting selector (only shown when enabled in general & user settings).
+    if (
+      window.AuroraListSort
+      && Array.isArray(window.AuroraListSort.VALID_MODES)
+      && (typeof window.AuroraListSort.isEnabled !== 'function' || window.AuroraListSort.isEnabled())
+    ) {
       const sortApi = window.AuroraListSort;
       const sortRow = document.createElement('div');
       sortRow.className = 'aurora-switcher__sort-row';

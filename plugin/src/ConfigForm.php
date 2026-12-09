@@ -60,6 +60,7 @@ final class ConfigForm
             $globalDefault = '';
         }
 
+        $listSortEnabled = !empty($post['list_sort_enabled']) ? '1' : '0';
         $defaultListSort = is_string($post['default_list_sort'] ?? null)
             ? trim($post['default_list_sort'])
             : 'default';
@@ -116,6 +117,7 @@ final class ConfigForm
                 'company_sidebar_fg'     => $validatedColors['company_sidebar_fg'],
                 'global_default_palette' => $globalDefault,
                 'profile_rules'          => $encodedRules,
+                'list_sort_enabled'      => $listSortEnabled,
                 'default_list_sort'      => $defaultListSort,
                 'list_sort_menus'        => $listSortMenus,
                 'list_sort_cards'        => $listSortCards,
@@ -253,6 +255,44 @@ final class ConfigForm
                 'secondary'          => $colors['secondary'],
                 'sidebar_bg'         => $colors['sidebar_bg'],
                 'sidebar_fg'         => $colors['sidebar_fg'],
+            ],
+            'errors' => $errors,
+        ];
+    }
+
+    /**
+     * Validate a user's personal list sorting preference submitted from
+     * My Settings > Aurora Themes or Administration > Users > <User> > Aurora Themes.
+     *
+     * @param array<string, mixed> $post
+     * @return array{
+     *     pref: array{enabled: bool, mode: string, menus: bool, cards: bool, tables: bool},
+     *     errors: list<string>
+     * }
+     */
+    public static function validateUserListSort(array $post): array
+    {
+        $errors = [];
+
+        $enabled = !empty($post['enabled']);
+        $mode = is_string($post['mode'] ?? null) ? trim($post['mode']) : '';
+        if ($mode !== '' && !array_key_exists($mode, Settings::LIST_SORT_MODES)) {
+            $errors[] = 'Invalid list sorting mode selected.';
+            $mode = '';
+        }
+
+        $scopesSubmitted = array_key_exists('scopes_submitted', $post);
+        $menus = $scopesSubmitted ? !empty($post['menus']) : true;
+        $cards = $scopesSubmitted ? !empty($post['cards']) : true;
+        $tables = $scopesSubmitted ? !empty($post['tables']) : true;
+
+        return [
+            'pref' => [
+                'enabled' => $enabled,
+                'mode'    => $mode,
+                'menus'   => $menus,
+                'cards'   => $cards,
+                'tables'  => $tables,
             ],
             'errors' => $errors,
         ];

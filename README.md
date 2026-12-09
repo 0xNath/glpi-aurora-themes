@@ -37,11 +37,13 @@ automatic website brand color extraction, and smooth micro-interactions for GLPI
 - **Smooth micro-interactions**: GPU-composited transitions for cards, buttons, navigation
   icons, modals, dropdowns, tables, and form focus rings, respecting
   `prefers-reduced-motion: reduce` and an individual per-user toggle.
-- **Aesthetic client-side list sorting**: optionally reorder GLPI navigation menus,
-  submenus, card grids (pure CSS `order`, zero DOM moves), and non-form list tables by
-  **Alphabetical (A -> Z)**, **Reverse (Z -> A)**, **Most used first**, or **Recently
-  used first** (tracked strictly locally in `localStorage`), configurable per user in the
-  topbar quick-switcher and 100 % reversible back to **GLPI Default**.
+- **Aesthetic client-side list sorting (opt-in)**: disabled by default in both global
+  (**Setup > Plugins > Aurora Themes**) and user preferences (**My Settings > Aurora
+  Themes**). Once enabled globally and opted into by a user, visually reorders GLPI
+  navigation menus (horizontal & vertical), multi-column submenus, card grids, and
+  non-form list tables by **Alphabetical (A -> Z)**, **Reverse (Z -> A)**, **Most used
+  first**, or **Recently used first** (click counts stored strictly locally in
+  `localStorage`), 100 % reversible back to **GLPI Default**.
 
 ## Included palettes
 

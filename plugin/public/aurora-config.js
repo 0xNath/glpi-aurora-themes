@@ -366,4 +366,30 @@
       }
     }
   });
+
+  // PreferenceTab: CSP-safe local click history reset button
+  document.addEventListener('click', function (ev) {
+    const target = ev.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const resetBtn = target.closest('#aurora-pref-reset-usage');
+    if (!resetBtn) {
+      return;
+    }
+    if (window.AuroraListSort && typeof window.AuroraListSort.clearUsage === 'function') {
+      window.AuroraListSort.clearUsage();
+    } else {
+      try {
+        window.localStorage.removeItem('aurora_themes_usage_v1');
+      } catch (_err) {
+        // Ignore storage errors.
+      }
+    }
+    const status = document.getElementById('aurora-pref-reset-status');
+    if (status) {
+      status.textContent = 'Local click history cleared.';
+      status.classList.remove('d-none');
+    }
+  });
 })();

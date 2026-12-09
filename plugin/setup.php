@@ -17,6 +17,7 @@
 use Glpi\Plugin\Hooks;
 use GlpiPlugin\Aurorathemes\EntityTab;
 use GlpiPlugin\Aurorathemes\PaletteRegistry;
+use GlpiPlugin\Aurorathemes\PreferenceTab;
 use GlpiPlugin\Aurorathemes\ProfileTab;
 use GlpiPlugin\Aurorathemes\Settings;
 use GlpiPlugin\Aurorathemes\ThemeResolver;
@@ -98,6 +99,8 @@ function plugin_init_aurorathemes(): void
             \Plugin::registerClass(EntityTab::class, ['addtabon' => ['Entity']]);
             // Administration > Profiles > Aurora Themes (per-profile default theme & colors).
             \Plugin::registerClass(ProfileTab::class, ['addtabon' => ['Profile']]);
+            // My Settings > Aurora Themes & Administration > Users > Aurora Themes (per-user list sorting).
+            \Plugin::registerClass(PreferenceTab::class, ['addtabon' => ['Preference', 'User']]);
         }
 
         if (class_exists(\Session::class) && \Session::haveRight('config', UPDATE)) {
@@ -150,15 +153,10 @@ function plugin_init_aurorathemes(): void
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
         );
 
+        $resolvedListSort = Settings::resolveListSort($config, Settings::userListSort($uid));
+        $resolvedListSort['ajaxUrl'] = rtrim($webDir, '/') . '/ajax/preference.php';
         $listSortJson = json_encode(
-            [
-                'defaultMode' => $config['default_list_sort'],
-                'scopes'      => [
-                    'menus'  => $config['list_sort_menus'],
-                    'cards'  => $config['list_sort_cards'],
-                    'tables' => $config['list_sort_tables'],
-                ],
-            ],
+            $resolvedListSort,
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
         );
 

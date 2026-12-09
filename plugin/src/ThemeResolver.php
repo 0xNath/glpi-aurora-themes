@@ -106,9 +106,15 @@ final class ThemeResolver
                 $vars['--tblr-primary-lt'] = "rgba({$rgb}, 0.15)";
                 $vars['--glpi-mainmenu-active-bg'] = "rgba({$rgb}, 0.18)";
                 $vars['--aurora-glow'] = "rgba({$rgb}, 0.24)";
+                $vars['--glpi-form-header-bg'] = "rgba({$rgb}, 0.12)";
+                $vars['--glpi-form-header-border-color'] = "rgba({$rgb}, 0.28)";
+                $vars['--aurora-hover-bg'] = "rgba({$rgb}, 0.13)";
+                $vars['--tblr-table-hover-bg'] = "rgba({$rgb}, 0.11)";
             }
             $vars['--tblr-primary-fg'] = self::contrastForeground($primary);
             $vars['--glpi-mainmenu-active-fg'] = $primary;
+            $vars['--glpi-form-header-fg'] = $primary;
+            $vars['--glpi-tabs-active-border-color'] = $primary;
             $vars['--glpi-illustrations-gradient-3'] = $primary;
         }
 
@@ -121,7 +127,9 @@ final class ThemeResolver
             $vars['--bs-link-hover-color'] = $secondary;
             if ($rgb !== null) {
                 $vars['--tblr-link-color-rgb'] = $rgb;
+                $vars['--glpi-badge-bg'] = "rgba({$rgb}, 0.18)";
             }
+            $vars['--glpi-badge-fg'] = $secondary;
             $vars['--glpi-illustrations-gradient-2'] = $secondary;
         }
 
@@ -184,19 +192,31 @@ final class ThemeResolver
 
     /**
      * Compute the effective theme and fallback context default for a user, active profile,
-     * and active entity ancestry chain.
+     * active entity ancestry chain, and optional per-user custom theme.
      *
-     * @param array<string, mixed> $config
-     * @param list<int>            $entityChain Closest-first entity IDs (`[activeEntityId, parentId, ..., 0]`)
+     * @param array<string, mixed>      $config
+     * @param list<int>                 $entityChain     Closest-first entity IDs (`[activeEntityId, parentId, ..., 0]`)
+     * @param array<string, mixed>|null $userCustomTheme Optional per-user custom theme (`Settings::userCustomTheme()`).
      * @return array{
-     *     source: 'user'|'profile'|'entity'|'global'|'none',
+     *     source: 'user_custom'|'user'|'profile'|'entity'|'global'|'none',
      *     palette: string,
+     *     selected_id: string,
      *     dark: bool,
      *     company_mode: 'dark'|'light',
      *     company_label: string,
      *     matched_entity_id: ?int,
      *     css_vars: array<string, string>,
      *     company_vars: array<string, string>,
+     *     user_custom: ?array{
+     *         enabled: bool,
+     *         active: bool,
+     *         id: string,
+     *         name: string,
+     *         base_palette: string,
+     *         dark: bool,
+     *         swatches: array{0: string, 1: string, 2: string, 3: string},
+     *         css_vars: array<string, string>
+     *     },
      *     profile_default: array{
      *         source: 'profile'|'entity'|'global'|'none',
      *         palette: string,
@@ -210,7 +230,8 @@ final class ThemeResolver
         string $userExplicitPalette,
         int $profileId,
         array $config,
-        array $entityChain = []
+        array $entityChain = [],
+        ?array $userCustomTheme = null
     ): array {
         $globalCompanyMode = ($config['company_base_mode'] ?? 'dark') === 'light' ? 'light' : 'dark';
         $globalCompanyLabel = Settings::companyPaletteLabel(
@@ -360,18 +381,79 @@ final class ThemeResolver
             ];
         }
 
+        $userCustomPayload = null;
+        if (is_array($userCustomTheme) && !empty($userCustomTheme['enabled'])) {
+            $rawBase = is_string($userCustomTheme['base_palette'] ?? null)
+                ? PaletteRegistry::normalizeLegacyId(trim($userCustomTheme['base_palette']))
+                : 'aurora-mocha';
+            $customBase = PaletteRegistry::isValid($rawBase, false) ? $rawBase : 'aurora-mocha';
+
+            $allBaseDefaults = PaletteRegistry::baseColorDefaults($config);
+            $baseColors = $allBaseDefaults[$customBase] ?? Settings::USER_CUSTOM_THEME_DEFAULTS;
+
+            $cPrimary = self::sanitizeHex((string) ($userCustomTheme['primary'] ?? ''), $baseColors['primary']);
+            $cSecondary = self::sanitizeHex((string) ($userCustomTheme['secondary'] ?? ''), $baseColors['secondary']);
+            $cSidebarBg = self::sanitizeHex((string) ($userCustomTheme['sidebar_bg'] ?? ''), $baseColors['sidebar_bg']);
+            $cSidebarFg = self::sanitizeHex((string) ($userCustomTheme['sidebar_fg'] ?? ''), $baseColors['sidebar_fg']);
+
+            $customVars = self::buildColorVars([
+                'primary'    => $cPrimary,
+                'secondary'  => $cSecondary,
+                'sidebar_bg' => $cSidebarBg,
+                'sidebar_fg' => $cSidebarFg,
+            ]);
+            if ($customBase === PaletteRegistry::COMPANY_PALETTE_ID) {
+                $customVars = array_merge($effectiveBrandVars, $customVars);
+            }
+
+            $customDark = self::isPaletteDark($customBase, $effectiveBrandDark);
+            $customBody = $customDark ? '#1c1d2c' : '#f4f6fa';
+            $customLabel = Settings::userCustomThemeLabel(
+                is_string($userCustomTheme['name'] ?? null) ? $userCustomTheme['name'] : ''
+            );
+
+            $userCustomPayload = [
+                'enabled'      => true,
+                'active'       => !empty($userCustomTheme['active']),
+                'id'           => PaletteRegistry::CUSTOM_PALETTE_ID,
+                'name'         => $customLabel,
+                'base_palette' => $customBase,
+                'dark'         => $customDark,
+                'swatches'     => [$cSidebarBg, $customBody, $cPrimary, $cSecondary],
+                'css_vars'     => $customVars,
+            ];
+
+            if ($userCustomPayload['active']) {
+                return [
+                    'source'            => 'user_custom',
+                    'palette'           => $customBase,
+                    'selected_id'       => PaletteRegistry::CUSTOM_PALETTE_ID,
+                    'dark'              => $customDark,
+                    'company_mode'      => $effectiveBrandMode,
+                    'company_label'     => $effectiveBrandLabel,
+                    'matched_entity_id' => $matchedEntityId,
+                    'css_vars'          => $customVars,
+                    'company_vars'      => $effectiveBrandVars,
+                    'user_custom'       => $userCustomPayload,
+                    'profile_default'   => $contextDefault,
+                ];
+            }
+        }
+
         // Explicit user preference ALWAYS overrides profile, entity, and global rules.
         $userChoice = trim($userExplicitPalette);
         if ($userChoice !== '') {
             return [
                 'source'            => 'user',
                 'palette'           => $userChoice,
+                'selected_id'       => $userChoice,
                 'dark'              => self::isPaletteDark($userChoice, $effectiveBrandDark),
                 'company_mode'      => $effectiveBrandMode,
                 'company_label'     => $effectiveBrandLabel,
                 'matched_entity_id' => $matchedEntityId,
                 'css_vars'          => $userChoice === PaletteRegistry::COMPANY_PALETTE_ID ? $effectiveBrandVars : [],
                 'company_vars'      => $effectiveBrandVars,
+                'user_custom'       => $userCustomPayload,
                 'profile_default'   => $contextDefault,
             ];
         }
@@ -379,12 +461,14 @@ final class ThemeResolver
         return [
             'source'            => $contextDefault['source'],
             'palette'           => $contextDefault['palette'],
+            'selected_id'       => '',
             'dark'              => $contextDefault['dark'],
             'company_mode'      => $effectiveBrandMode,
             'company_label'     => $effectiveBrandLabel,
             'matched_entity_id' => $matchedEntityId,
             'css_vars'          => $contextDefault['css_vars'],
             'company_vars'      => $effectiveBrandVars,
+            'user_custom'       => $userCustomPayload,
             'profile_default'   => $contextDefault,
         ];
     }
@@ -542,49 +626,55 @@ SCSS;
         $out = "/* Aurora Themes runtime palette CSS */\n";
         $out .= "html:root[data-glpi-theme=\"aurora-company\"] {\n{$companyBrandDecls}\n}\n";
 
-        if (
-            $palette !== ''
-            && $palette !== PaletteRegistry::COMPANY_PALETTE_ID
-            && PaletteRegistry::isValid($palette, false)
-            && $cssVars !== []
-        ) {
-            $overrideLines = [];
-            foreach ($cssVars as $prop => $val) {
-                if (!is_string($prop) || !is_string($val)) {
-                    continue;
-                }
-                $cleanVal = trim($val);
-                if (self::isSafeCssDeclaration($prop, $cleanVal)) {
-                    $overrideLines[] = "  {$prop}: {$cleanVal};";
-                }
+        $safeVarLines = [];
+        foreach ($cssVars as $prop => $val) {
+            if (!is_string($prop) || !is_string($val)) {
+                continue;
             }
-            if ($overrideLines !== []) {
-                $out .= "\nhtml:root[data-glpi-theme=\"{$palette}\"] {\n"
-                    . implode("\n", $overrideLines)
-                    . "\n}\n";
+            $cleanVal = trim($val);
+            if (self::isSafeCssDeclaration($prop, $cleanVal)) {
+                $safeVarLines[] = "  {$prop}: {$cleanVal};";
             }
         }
 
-        // Emit pre-hydration rules for non-user defaults (global, profile, entity) so
-        // the exact palette renders on first paint before footer JS hydrates <html>.
-        if ($palette !== '' && $source !== 'user' && PaletteRegistry::isValid($palette, false)) {
+        if ($source === 'user_custom' && $palette !== '' && PaletteRegistry::isValid($palette, false)) {
+            if ($safeVarLines !== []) {
+                $overrideCss = implode("\n", $safeVarLines);
+                $out .= "\nhtml:root[data-glpi-theme=\"{$palette}\"]:not([data-aurora-hydrated]) {\n{$overrideCss}\n}\n";
+            }
+
             if ($palette === PaletteRegistry::COMPANY_PALETTE_ID) {
-                $out .= "\nhtml:root:not([data-aurora-hydrated]) {\n{$companyBrandDecls}\n}\n";
+                $preHydratedBody = trim($companyBrandDecls . ($safeVarLines !== [] ? "\n" . implode("\n", $safeVarLines) : ''));
             } else {
                 $staticDecls = self::extractStaticPaletteBlock($palette, $palettesDir);
-                $extraLines = [];
-                foreach ($cssVars as $prop => $val) {
-                    if (!is_string($prop) || !is_string($val)) {
-                        continue;
+                $preHydratedBody = trim($staticDecls . ($safeVarLines !== [] ? "\n" . implode("\n", $safeVarLines) : ''));
+            }
+            if ($preHydratedBody !== '') {
+                $out .= "\nhtml:root:not([data-aurora-hydrated]) {\n{$preHydratedBody}\n}\n";
+            }
+        } else {
+            if (
+                $palette !== ''
+                && $palette !== PaletteRegistry::COMPANY_PALETTE_ID
+                && PaletteRegistry::isValid($palette, false)
+                && $safeVarLines !== []
+            ) {
+                $out .= "\nhtml:root[data-glpi-theme=\"{$palette}\"] {\n"
+                    . implode("\n", $safeVarLines)
+                    . "\n}\n";
+            }
+
+            // Emit pre-hydration rules for non-user defaults (global, profile, entity) so
+            // the exact palette renders on first paint before footer JS hydrates <html>.
+            if ($palette !== '' && $source !== 'user' && PaletteRegistry::isValid($palette, false)) {
+                if ($palette === PaletteRegistry::COMPANY_PALETTE_ID) {
+                    $out .= "\nhtml:root:not([data-aurora-hydrated]) {\n{$companyBrandDecls}\n}\n";
+                } else {
+                    $staticDecls = self::extractStaticPaletteBlock($palette, $palettesDir);
+                    $combined = trim($staticDecls . ($safeVarLines !== [] ? "\n" . implode("\n", $safeVarLines) : ''));
+                    if ($combined !== '') {
+                        $out .= "\nhtml:root:not([data-aurora-hydrated]) {\n{$combined}\n}\n";
                     }
-                    $cleanVal = trim($val);
-                    if (self::isSafeCssDeclaration($prop, $cleanVal)) {
-                        $extraLines[] = "  {$prop}: {$cleanVal};";
-                    }
-                }
-                $combined = trim($staticDecls . ($extraLines !== [] ? "\n" . implode("\n", $extraLines) : ''));
-                if ($combined !== '') {
-                    $out .= "\nhtml:root:not([data-aurora-hydrated]) {\n{$combined}\n}\n";
                 }
             }
         }

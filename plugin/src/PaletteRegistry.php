@@ -21,6 +21,7 @@ namespace GlpiPlugin\Aurorathemes;
 final class PaletteRegistry
 {
     public const COMPANY_PALETTE_ID = 'aurora-company';
+    public const CUSTOM_PALETTE_ID = 'aurora-custom';
 
     /**
      * GLPI 11 & 12 store user preferences in `glpi_users.palette CHAR(20)`.
@@ -213,6 +214,68 @@ final class PaletteRegistry
     {
         $palettes = self::all($config);
         return $palettes[$id] ?? null;
+    }
+
+    /**
+     * Authoritative 4-color defaults for every base palette so per-user custom
+     * themes can load a clean starting point in User Preferences and sanitize
+     * missing values safely.
+     *
+     * @param array<string, mixed>|null $config
+     * @return array<string, array{primary: string, secondary: string, sidebar_bg: string, sidebar_fg: string}>
+     */
+    public static function baseColorDefaults(?array $config = null): array
+    {
+        return [
+            'aurora-mocha' => [
+                'primary'    => '#cba6f7',
+                'secondary'  => '#89b4fa',
+                'sidebar_bg' => '#141420',
+                'sidebar_fg' => '#e4e8fb',
+            ],
+            'aurora-latte' => [
+                'primary'    => '#7c3aed',
+                'secondary'  => '#1d4ed8',
+                'sidebar_bg' => '#e6e9f2',
+                'sidebar_fg' => '#1e293b',
+            ],
+            'aurora-tokyo-night' => [
+                'primary'    => '#7aa2f7',
+                'secondary'  => '#bb9af7',
+                'sidebar_bg' => '#12131d',
+                'sidebar_fg' => '#e2e8f8',
+            ],
+            'aurora-nord' => [
+                'primary'    => '#88c0d0',
+                'secondary'  => '#8fbcbb',
+                'sidebar_bg' => '#1e222b',
+                'sidebar_fg' => '#eceff4',
+            ],
+            'aurora-dracula' => [
+                'primary'    => '#bd93f9',
+                'secondary'  => '#ff79c6',
+                'sidebar_bg' => '#191a24',
+                'sidebar_fg' => '#f8f8f2',
+            ],
+            self::COMPANY_PALETTE_ID => [
+                'primary'    => ThemeResolver::sanitizeHex(
+                    (string) ($config['company_primary'] ?? ''),
+                    Settings::DEFAULTS['company_primary']
+                ),
+                'secondary'  => ThemeResolver::sanitizeHex(
+                    (string) ($config['company_secondary'] ?? ''),
+                    Settings::DEFAULTS['company_secondary']
+                ),
+                'sidebar_bg' => ThemeResolver::sanitizeHex(
+                    (string) ($config['company_sidebar_bg'] ?? ''),
+                    Settings::DEFAULTS['company_sidebar_bg']
+                ),
+                'sidebar_fg' => ThemeResolver::sanitizeHex(
+                    (string) ($config['company_sidebar_fg'] ?? ''),
+                    Settings::DEFAULTS['company_sidebar_fg']
+                ),
+            ],
+        ];
     }
 
     /**

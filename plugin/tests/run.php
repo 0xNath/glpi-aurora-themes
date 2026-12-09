@@ -1269,5 +1269,147 @@ assertTrue(
     'aurora-switcher.js must hydrate synchronously and mark data-aurora-hydrated'
 );
 
+// 19. Per-user custom theme builder in User Preferences (Issue #15)
+assertSame('aurora-custom', PaletteRegistry::CUSTOM_PALETTE_ID, 'PaletteRegistry::CUSTOM_PALETTE_ID must equal aurora-custom');
+
+$baseDefaults = PaletteRegistry::baseColorDefaults();
+foreach (['aurora-mocha', 'aurora-latte', 'aurora-tokyo-night', 'aurora-nord', 'aurora-dracula', 'aurora-company'] as $baseId) {
+    assertTrue(isset($baseDefaults[$baseId]), "baseColorDefaults must provide {$baseId}");
+    foreach (['primary', 'secondary', 'sidebar_bg', 'sidebar_fg'] as $cKey) {
+        assertTrue(
+            ThemeResolver::isValidHex($baseDefaults[$baseId][$cKey] ?? ''),
+            "baseColorDefaults[{$baseId}][{$cKey}] must be a valid hex color"
+        );
+    }
+}
+assertSame('#cba6f7', $baseDefaults['aurora-mocha']['primary'], 'Catppuccin Mocha base primary must be #cba6f7');
+assertSame('#89b4fa', $baseDefaults['aurora-mocha']['secondary'], 'Catppuccin Mocha base secondary must be #89b4fa');
+
+$decodedCustomOk = Settings::decodeUserCustomTheme(json_encode([
+    'enabled'      => true,
+    'active'       => true,
+    'name'         => 'Mocha Rose',
+    'base_palette' => 'aurora-mocha',
+    'primary'      => '#e879f9',
+    'secondary'    => '#f472b6',
+    'sidebar_bg'   => '#141420',
+    'sidebar_fg'   => '#f8fafc',
+]));
+assertSame(true, $decodedCustomOk['enabled'], 'decodeUserCustomTheme preserves enabled=true');
+assertSame(true, $decodedCustomOk['active'], 'decodeUserCustomTheme preserves active=true');
+assertSame('Mocha Rose', $decodedCustomOk['name'], 'decodeUserCustomTheme preserves valid name');
+assertSame('aurora-mocha', $decodedCustomOk['base_palette'], 'decodeUserCustomTheme preserves valid base_palette');
+assertSame('#f472b6', $decodedCustomOk['secondary'], 'decodeUserCustomTheme preserves valid secondary hex');
+
+$decodedCustomBad = Settings::decodeUserCustomTheme(json_encode([
+    'enabled'      => false,
+    'active'       => true,
+    'name'         => str_repeat('X', 80),
+    'base_palette' => 'not-a-palette',
+    'primary'      => 'red;url(evil)',
+    'secondary'    => '#f472b6',
+]));
+assertSame(false, $decodedCustomBad['active'], 'decodeUserCustomTheme forces active=false when enabled=false');
+assertSame(60, mb_strlen($decodedCustomBad['name']), 'decodeUserCustomTheme truncates names to 60 chars');
+assertSame('aurora-mocha', $decodedCustomBad['base_palette'], 'decodeUserCustomTheme falls back invalid base_palette to aurora-mocha');
+assertSame('#cba6f7', $decodedCustomBad['primary'], 'decodeUserCustomTheme falls back invalid primary hex to base default');
+assertSame(Settings::USER_CUSTOM_THEME_DEFAULTS, Settings::decodeUserCustomTheme('invalid-json'), 'Malformed custom theme JSON fails closed to defaults');
+
+$validatedCustomOk = ConfigForm::validateUserCustomTheme([
+    'custom_theme_enabled' => '1',
+    'custom_theme_apply'   => '1',
+    'custom_theme_name'    => 'Mocha Pink',
+    'custom_theme_base'    => 'aurora-mocha',
+    'custom_primary'       => '#d946ef',
+    'custom_secondary'     => '#f472b6',
+    'custom_sidebar_bg'    => '#141420',
+    'custom_sidebar_fg'    => '#e4e8fb',
+]);
+assertSame([], $validatedCustomOk['errors'], 'Valid Catppuccin Mocha + vivid pink/violet custom theme passes validation');
+assertSame(true, $validatedCustomOk['theme']['active'], 'Validated enabled+apply marks custom theme active');
+assertSame('#f472b6', $validatedCustomOk['theme']['secondary'], 'Validated secondary hex stored normalized');
+
+$validatedCustomBad = ConfigForm::validateUserCustomTheme([
+    'custom_theme_enabled' => '1',
+    'custom_theme_apply'   => '1',
+    'custom_theme_name'    => str_repeat('A', 65),
+    'custom_theme_base'    => '../evil',
+    'custom_primary'       => 'javascript:alert(1)',
+    'custom_secondary'     => '#f472b6',
+    'custom_sidebar_bg'    => '#141420',
+    'custom_sidebar_fg'    => '#e4e8fb',
+]);
+assertTrue(count($validatedCustomBad['errors']) >= 3, 'Invalid custom theme name, base_palette, and hex color report validation errors');
+
+$validatedCustomOff = ConfigForm::validateUserCustomTheme([
+    'custom_theme_enabled' => '',
+    'custom_primary'       => 'invalid-ignored',
+]);
+assertSame([], $validatedCustomOff['errors'], 'Disabled custom theme does not fail validation on unused color fields');
+assertSame(false, $validatedCustomOff['theme']['active'], 'Disabled custom theme forces active=false');
+
+$resolvedCustomActive = ThemeResolver::resolve(
+    'aurora-dracula',
+    4,
+    [
+        'global_default_palette' => 'aurora-nord',
+        'profile_rules' => [
+            4 => ['palette' => 'aurora-nord', 'use_company_colors' => false, 'primary' => '', 'secondary' => '', 'sidebar_bg' => '', 'sidebar_fg' => ''],
+        ],
+    ],
+    [],
+    $validatedCustomOk['theme']
+);
+assertSame('user_custom', $resolvedCustomActive['source'], 'Active user custom theme takes precedence over profile/global/previous palette');
+assertSame('aurora-mocha', $resolvedCustomActive['palette'], 'Active user custom theme uses base_palette as DOM data-glpi-theme');
+assertSame('aurora-custom', $resolvedCustomActive['selected_id'], 'Active user custom theme reports selected_id = aurora-custom');
+assertSame('#f472b6', $resolvedCustomActive['css_vars']['--tblr-link-color'] ?? '', 'Custom secondary overrides --tblr-link-color');
+assertSame('#f472b6', $resolvedCustomActive['css_vars']['--glpi-badge-fg'] ?? '', 'Custom secondary overrides --glpi-badge-fg');
+assertSame('#f472b6', $resolvedCustomActive['css_vars']['--glpi-illustrations-gradient-2'] ?? '', 'Custom secondary overrides --glpi-illustrations-gradient-2');
+assertSame('#d946ef', $resolvedCustomActive['css_vars']['--tblr-primary'] ?? '', 'Custom primary overrides --tblr-primary');
+assertSame('#d946ef', $resolvedCustomActive['css_vars']['--glpi-form-header-fg'] ?? '', 'Custom primary overrides --glpi-form-header-fg');
+
+$inactiveCustom = $validatedCustomOk['theme'];
+$inactiveCustom['active'] = false;
+$resolvedCustomInactive = ThemeResolver::resolve('aurora-nord', 0, [], [], $inactiveCustom);
+assertSame('user', $resolvedCustomInactive['source'], 'Inactive user custom theme preserves normal user palette selection');
+assertSame('aurora-nord', $resolvedCustomInactive['palette'], 'Inactive user custom theme leaves active palette untouched');
+assertSame('aurora-custom', $resolvedCustomInactive['user_custom']['id'] ?? '', 'Inactive enabled user custom theme still exposes switcher entry metadata');
+
+$customRuntimeCss = ThemeResolver::renderRuntimeCss($resolvedCustomActive, $palettesDir);
+assertTrue(
+    str_contains($customRuntimeCss, 'html:root[data-glpi-theme="aurora-mocha"]:not([data-aurora-hydrated])')
+    && str_contains($customRuntimeCss, 'html:root:not([data-aurora-hydrated])')
+    && str_contains($customRuntimeCss, '--tblr-link-color: #f472b6;')
+    && str_contains($customRuntimeCss, '--tblr-primary: #d946ef;')
+    && !str_contains($customRuntimeCss, "\nhtml:root[data-glpi-theme=\"aurora-mocha\"] {\n"),
+    'renderRuntimeCss for user_custom must scope overrides to :not([data-aurora-hydrated]) so live switching away preserves plain base palette'
+);
+
+$prefTabSrc = (string) file_get_contents(dirname(__DIR__) . '/src/PreferenceTab.php');
+$prefFormSrc = (string) file_get_contents(dirname(__DIR__) . '/front/preference.form.php');
+$prefAjaxSrc = (string) file_get_contents(dirname(__DIR__) . '/ajax/preference.php');
+$configJsSrc = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-config.js');
+assertTrue(
+    str_contains($prefTabSrc, 'custom_theme_submitted') && str_contains($prefTabSrc, 'aurora-user-load-base'),
+    'PreferenceTab must render personal custom theme builder and Load base colors action'
+);
+assertTrue(
+    str_contains($prefFormSrc, 'ConfigForm::validateUserCustomTheme') && str_contains($prefFormSrc, 'Settings::saveUserCustomTheme'),
+    'preference.form.php must validate and persist personal custom themes'
+);
+assertTrue(
+    str_contains($prefAjaxSrc, 'PaletteRegistry::CUSTOM_PALETTE_ID') && str_contains($prefAjaxSrc, 'Settings::setUserCustomThemeActive'),
+    'ajax/preference.php must handle activating and deactivating aurora-custom from quick-switcher'
+);
+assertTrue(
+    str_contains($switcherJs, "CUSTOM_PALETTE_ID = 'aurora-custom'") && str_contains($switcherJs, "resolved.source === 'user_custom'"),
+    'aurora-switcher.js must support aurora-custom selection and hydration'
+);
+assertTrue(
+    str_contains($configJsSrc, 'aurora-user-load-base') && str_contains($configJsSrc, 'updateUserCustomPreview'),
+    'aurora-config.js must support loading base colors and live preview updates in PreferenceTab'
+);
+
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

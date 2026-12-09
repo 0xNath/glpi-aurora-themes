@@ -41,6 +41,31 @@ final class Settings
         'tables'  => false,
     ];
 
+    /**
+     * Per-user custom theme defaults (disabled until opted into under My Settings > Aurora Themes).
+     *
+     * @var array{
+     *     enabled: bool,
+     *     active: bool,
+     *     name: string,
+     *     base_palette: string,
+     *     primary: string,
+     *     secondary: string,
+     *     sidebar_bg: string,
+     *     sidebar_fg: string
+     * }
+     */
+    public const USER_CUSTOM_THEME_DEFAULTS = [
+        'enabled'      => false,
+        'active'       => false,
+        'name'         => '',
+        'base_palette' => 'aurora-mocha',
+        'primary'      => '#cba6f7',
+        'secondary'    => '#89b4fa',
+        'sidebar_bg'   => '#141420',
+        'sidebar_fg'   => '#e4e8fb',
+    ];
+
     /** @var array<string, string> */
     public const DEFAULTS = [
         'company_name'           => '',
@@ -509,6 +534,156 @@ final class Settings
 
         \Config::setConfigurationValues(self::USER_CONTEXT, ['u_' . $userId => $encoded]);
         return true;
+    }
+
+    /**
+     * Display label for a user's personal custom theme.
+     */
+    public static function userCustomThemeLabel(?string $name = null): string
+    {
+        $clean = trim((string) $name);
+        return $clean !== '' ? $clean : 'My Custom Theme';
+    }
+
+    /**
+     * Decode a stored per-user custom theme JSON payload into a normalized structure.
+     *
+     * @param array<string, mixed>|null $config
+     * @return array{
+     *     enabled: bool,
+     *     active: bool,
+     *     name: string,
+     *     base_palette: string,
+     *     primary: string,
+     *     secondary: string,
+     *     sidebar_bg: string,
+     *     sidebar_fg: string
+     * }
+     */
+    public static function decodeUserCustomTheme(?string $json, ?array $config = null): array
+    {
+        $out = self::USER_CUSTOM_THEME_DEFAULTS;
+        if (!is_string($json) || trim($json) === '') {
+            return $out;
+        }
+        $decoded = json_decode($json, true);
+        if (!is_array($decoded)) {
+            return $out;
+        }
+
+        $basePalette = is_string($decoded['base_palette'] ?? null)
+            ? PaletteRegistry::normalizeLegacyId(trim($decoded['base_palette']))
+            : 'aurora-mocha';
+        if (!PaletteRegistry::isValid($basePalette, false)) {
+            $basePalette = 'aurora-mocha';
+        }
+
+        $allBaseDefaults = PaletteRegistry::baseColorDefaults($config);
+        $baseColors = $allBaseDefaults[$basePalette] ?? self::USER_CUSTOM_THEME_DEFAULTS;
+
+        $rawName = is_string($decoded['name'] ?? null) ? trim($decoded['name']) : '';
+        $cleanName = preg_replace('/[\x00-\x1F\x7F]+/', '', $rawName) ?? '';
+        if (mb_strlen($cleanName) > 60) {
+            $cleanName = mb_substr($cleanName, 0, 60);
+        }
+
+        $enabled = !empty($decoded['enabled']);
+        $active = $enabled && !empty($decoded['active']);
+
+        return [
+            'enabled'      => $enabled,
+            'active'       => $active,
+            'name'         => $cleanName,
+            'base_palette' => $basePalette,
+            'primary'      => ThemeResolver::sanitizeHex((string) ($decoded['primary'] ?? ''), $baseColors['primary']),
+            'secondary'    => ThemeResolver::sanitizeHex((string) ($decoded['secondary'] ?? ''), $baseColors['secondary']),
+            'sidebar_bg'   => ThemeResolver::sanitizeHex((string) ($decoded['sidebar_bg'] ?? ''), $baseColors['sidebar_bg']),
+            'sidebar_fg'   => ThemeResolver::sanitizeHex((string) ($decoded['sidebar_fg'] ?? ''), $baseColors['sidebar_fg']),
+        ];
+    }
+
+    /**
+     * Read a GLPI user's personal custom theme from glpi_configs
+     * (`context = 'plugin:aurorathemes:user'`, `name = 't_<id>'`).
+     *
+     * @return array{
+     *     enabled: bool,
+     *     active: bool,
+     *     name: string,
+     *     base_palette: string,
+     *     primary: string,
+     *     secondary: string,
+     *     sidebar_bg: string,
+     *     sidebar_fg: string
+     * }
+     */
+    public static function userCustomTheme(int $userId, ?array $config = null): array
+    {
+        if ($userId <= 0 || !class_exists(\Config::class)) {
+            return self::USER_CUSTOM_THEME_DEFAULTS;
+        }
+
+        try {
+            $key = 't_' . $userId;
+            $stored = \Config::getConfigurationValues(self::USER_CONTEXT, [$key]);
+            if (array_key_exists($key, $stored) && is_string($stored[$key])) {
+                return self::decodeUserCustomTheme($stored[$key], $config);
+            }
+        } catch (\Throwable) {
+            // Fail open: disabled by default.
+        }
+
+        return self::USER_CUSTOM_THEME_DEFAULTS;
+    }
+
+    /**
+     * Persist a GLPI user's personal custom theme under `t_<id>`.
+     *
+     * @param array{
+     *     enabled?: bool,
+     *     active?: bool,
+     *     name?: string,
+     *     base_palette?: string,
+     *     primary?: string,
+     *     secondary?: string,
+     *     sidebar_bg?: string,
+     *     sidebar_fg?: string
+     * } $theme
+     */
+    public static function saveUserCustomTheme(int $userId, array $theme): bool
+    {
+        if ($userId <= 0 || !class_exists(\Config::class)) {
+            return false;
+        }
+
+        $encodedInput = json_encode($theme, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (!is_string($encodedInput)) {
+            return false;
+        }
+        $normalized = self::decodeUserCustomTheme($encodedInput);
+        $encoded = json_encode($normalized, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (!is_string($encoded)) {
+            return false;
+        }
+
+        \Config::setConfigurationValues(self::USER_CONTEXT, ['t_' . $userId => $encoded]);
+        return true;
+    }
+
+    /**
+     * Toggle whether an enabled personal custom theme is currently active for a user.
+     */
+    public static function setUserCustomThemeActive(int $userId, bool $active): bool
+    {
+        $current = self::userCustomTheme($userId);
+        if ($active && !$current['enabled']) {
+            return false;
+        }
+        if ($current['active'] === $active) {
+            return true;
+        }
+        $current['active'] = $active;
+        return self::saveUserCustomTheme($userId, $current);
     }
 
     /**

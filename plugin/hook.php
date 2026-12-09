@@ -182,6 +182,11 @@ function plugin_aurorathemes_pre_user_update(\CommonDBTM $item): void
         $oldPalette = is_string($item->fields['palette'] ?? null) ? $item->fields['palette'] : '';
         $newPalette = is_string($item->input['palette']) ? $item->input['palette'] : '';
         Settings::recordUserPaletteTransition($uid, $oldPalette, $newPalette);
+
+        $custom = Settings::userCustomTheme($uid);
+        if ($custom['active'] && $newPalette !== $custom['base_palette']) {
+            Settings::setUserCustomThemeActive($uid, false);
+        }
     } catch (\Throwable) {
         // Fail open: never block user preference updates.
     }

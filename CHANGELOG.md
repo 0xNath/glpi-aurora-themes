@@ -15,6 +15,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   preview and one-click **Load base colors** helper, and switch seamlessly via the user menu
   quick-switcher (`aurora-custom`, stored per user in `glpi_configs` under `t_<uid>`).
 
+### Fixed
+- **Collapsed vertical sidebar alignment & theme-aware subtle surfaces** (`aurora-design.css`,
+  closing #14): centered icons in collapsed `body.navbar-collapsed .sidebar > .container-fluid`
+  (`align-items: center`, zero horizontal link/icon offsets while keeping `#navbar-menu` full-width
+  for hover flyouts) and overrode Tabler/Bootstrap `--tblr-*-bg-subtle` / `--bs-*-bg-subtle` /
+  `-border-subtle` / `-text-emphasis` tokens (including `.bg-warning-subtle` on
+  `/front/marketplace.php` updatable plugin cards and KB notes) so they follow the active Aurora
+  palette instead of falling back to `#fdeccc`.
+
 ## [1.3.3] - 2026-12-09
 
 ### Fixed

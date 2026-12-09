@@ -91,9 +91,17 @@ echo '<span class="badge bg-primary-lt">v' . $esc(PLUGIN_AURORATHEMES_VERSION) .
 echo '</div>';
 
 echo '<div class="alert alert-info mb-3" role="note">';
-echo '<strong>Precedence order:</strong> User personal preference (<em>My Settings &rarr; Personalization</em> or the Aurora topbar switcher) ';
-echo '<strong>always overrides</strong> Active Profile rule &rarr; Active Entity rule (with parent inheritance) &rarr; Global default &rarr; GLPI built-in default. ';
-echo 'You can also edit individual profile and entity rules directly inside <em>Administration &rarr; Profiles &rarr; Aurora Themes</em> and <em>Administration &rarr; Entities &rarr; Aurora Themes</em>.';
+echo '<div class="w-100">';
+echo '<div class="fw-semibold mb-2">Theme priority order (first match wins):</div>';
+echo '<ol class="aurora-precedence-list mb-2">';
+echo '<li><strong>1. User choice</strong> <span class="text-secondary">(User menu &rarr; Aurora Themes or My Settings)</span></li>';
+echo '<li><strong>2. Active Profile</strong> <span class="text-secondary">(Administration &rarr; Profiles)</span></li>';
+echo '<li><strong>3. Active Entity</strong> <span class="text-secondary">(Administration &rarr; Entities, inherits parent)</span></li>';
+echo '<li><strong>4. Global default</strong> <span class="text-secondary">(configured below)</span></li>';
+echo '<li><strong>5. GLPI built-in default</strong></li>';
+echo '</ol>';
+echo '<div class="small text-secondary">A user\'s personal theme always takes priority over profile, entity, and global defaults.</div>';
+echo '</div>';
 echo '</div>';
 
 echo '<form method="post" action="' . $esc($self) . '">';
@@ -105,7 +113,7 @@ echo '<div class="card-body">';
 
 // Auto-detect from company website URL
 $extractEndpoint = $webDir . '/ajax/extract_colors.php';
-echo '<div class="rounded border bg-body-tertiary p-3 mb-4" data-aurora-extractor="company" data-aurora-endpoint="' . $esc($extractEndpoint) . '">';
+echo '<div class="rounded border aurora-extractor-box p-3 mb-4" data-aurora-extractor="company" data-aurora-endpoint="' . $esc($extractEndpoint) . '">';
 echo '<label class="form-label fw-semibold" for="aurora-company-url">Auto-detect colors from your company website</label>';
 echo '<div class="input-group">';
 echo '<input type="url" class="form-control aurora-extract-url" id="aurora-company-url" '

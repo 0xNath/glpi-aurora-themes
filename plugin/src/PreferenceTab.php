@@ -98,8 +98,10 @@ final class PreferenceTab extends CommonGLPI
 
         if (!$globalEnabled) {
             echo '<div class="alert alert-warning mb-3" role="note">';
+            echo '<div>';
             echo '<strong>Disabled in global configuration:</strong> Aesthetic list sorting is currently turned off by the administrator ';
             echo '(<em>Setup &rarr; Plugins &rarr; Aurora Themes</em>). You can still save your personal preference below; it will take effect once enabled globally.';
+            echo '</div>';
             echo '</div>';
         }
 

@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-09
+
 ### Added
 - **User Preferences tab for aesthetic list sorting** (**My Settings > Aurora Themes** and
   **Administration > Users > Aurora Themes** via `PreferenceTab` + `front/preference.form.php`):
@@ -38,6 +40,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   links >= 4.5:1).
 
 ### Fixed
+- **Config page precedence notice & dark-theme readability** (`front/config.php`,
+  `src/EntityTab.php`, `src/PreferenceTab.php`, `public/aurora-design.css`): replaced the
+  dense flex-broken precedence alert with a clear numbered `.aurora-precedence-list` wrapped
+  properly inside Tabler `.alert` containers, and fixed unreadable white-on-white
+  `.bg-body-tertiary` / `.bg-body-secondary` / `.bg-light` boxes on dark themes (including
+  the website color auto-detector in `front/config.php` and `EntityTab.php`).
 - **Full suspend/resume theme lifecycle on deactivate, reactivate, uninstall, and reinstall**
   (`hook.php`, `setup.php`, `ajax/preference.php`, `Settings.php`, `ThemeInstaller.php`):
   - **Deactivate & Uninstall**: saves each affected user's current Aurora palette (`a_<uid>`)

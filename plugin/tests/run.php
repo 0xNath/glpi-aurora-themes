@@ -709,6 +709,20 @@ assertTrue(
     str_contains($designCss, '.select2-selection__choice__remove') && str_contains($designCss, '.accordion-button::after') && str_contains($designCss, '.fileupload .dropzone'),
     'aurora-design.css must fix Select2 remove button, dark accordion chevron, and fileupload dropzone'
 );
+assertTrue(
+    str_contains($designCss, '.bg-body-tertiary') && str_contains($designCss, '.aurora-extractor-box') && str_contains($designCss, '.aurora-precedence-list'),
+    'aurora-design.css must theme .bg-body-tertiary, .aurora-extractor-box, and .aurora-precedence-list for dark palettes'
+);
+$configPhpSrc = (string) file_get_contents(dirname(__DIR__) . '/front/config.php');
+$entityTabSrc = (string) file_get_contents(dirname(__DIR__) . '/src/EntityTab.php');
+assertTrue(
+    !str_contains($configPhpSrc, 'bg-body-tertiary') && !str_contains($entityTabSrc, 'bg-body-tertiary'),
+    'Config and EntityTab extractors must use .aurora-extractor-box instead of light-only .bg-body-tertiary'
+);
+assertTrue(
+    str_contains($configPhpSrc, 'aurora-precedence-list'),
+    'Config page precedence alert must render structured .aurora-precedence-list'
+);
 
 // 14. Quick-switcher placement inside GLPI's user dropdown menu (never clipped in topbar btn-group)
 $switcherJs = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-switcher.js');

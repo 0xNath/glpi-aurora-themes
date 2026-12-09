@@ -511,6 +511,57 @@
 }
 
 /* Dark-theme specific fixes for GLPI hardcoded light surfaces & dark icons */
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] {
+  --bs-tertiary-bg: var(--tblr-bg-surface-secondary);
+  --bs-secondary-bg: var(--tblr-bg-surface-secondary);
+  --tblr-bg-surface-tertiary: var(--tblr-bg-surface-secondary);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .bg-body-tertiary,
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .bg-body-secondary,
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .bg-light {
+  background-color: var(--tblr-bg-surface-secondary) !important;
+  color: var(--tblr-body-color) !important;
+  border-color: var(--tblr-border-color) !important;
+}
+
+.aurora-extractor-box {
+  background-color: var(--tblr-bg-surface-secondary, rgba(128, 128, 128, 0.08));
+  color: var(--tblr-body-color, inherit);
+  border-color: var(--tblr-border-color, rgba(128, 128, 128, 0.25)) !important;
+}
+
+.aurora-extractor-box .form-label {
+  color: var(--tblr-heading-color, var(--tblr-body-color, inherit));
+}
+
+.aurora-extractor-box .form-hint,
+:root[data-glpi-theme^="aurora-"] .form-hint {
+  color: var(--tblr-muted, var(--tblr-secondary, inherit));
+}
+
+.aurora-precedence-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.aurora-precedence-list li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: var(--tblr-border-radius, 0.45rem);
+  background-color: var(--tblr-bg-surface-secondary, rgba(128, 128, 128, 0.1));
+  border: 1px solid var(--tblr-border-color, rgba(128, 128, 128, 0.25));
+  color: var(--tblr-body-color, inherit);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
 :root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .btn-close,
 :root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .accordion-button::after {
   filter: invert(1) grayscale(100%) brightness(180%);

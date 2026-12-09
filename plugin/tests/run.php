@@ -549,9 +549,13 @@ $sortBadPost = $validPost + ['default_list_sort' => 'sql_injection'];
 $sortBad = ConfigForm::validate($sortBadPost, [1, 4]);
 assertTrue(count($sortBad['errors']) >= 1, 'Unknown default_list_sort must be rejected');
 
-// 11b. Per-user list sorting preferences (disabled by default in both general & user config)
+// 11b. Per-user list sorting preferences (disabled by default in both general & user config, menus-only)
 assertSame('0', Settings::DEFAULTS['list_sort_enabled'], 'General config must disable list sorting by default');
+assertSame('0', Settings::DEFAULTS['list_sort_cards'], 'General config must disable card sorting');
+assertSame('0', Settings::DEFAULTS['list_sort_tables'], 'General config must disable table sorting');
 assertSame(false, Settings::USER_LIST_SORT_DEFAULTS['enabled'], 'User config must disable list sorting by default');
+assertSame(false, Settings::USER_LIST_SORT_DEFAULTS['cards'], 'User config must disable card sorting');
+assertSame(false, Settings::USER_LIST_SORT_DEFAULTS['tables'], 'User config must disable table sorting');
 
 $defaultResolved = Settings::resolveListSort(Settings::structured(), Settings::USER_LIST_SORT_DEFAULTS);
 assertSame(false, $defaultResolved['enabled'], 'Sorting must be disabled by default when both general and user config are untouched');
@@ -565,7 +569,7 @@ $globalOnConfig = array_merge(Settings::structured(), [
     'default_list_sort' => 'most_used',
     'list_sort_menus'   => true,
     'list_sort_cards'   => true,
-    'list_sort_tables'  => false,
+    'list_sort_tables'  => true,
 ]);
 $onlyGlobalOn = Settings::resolveListSort($globalOnConfig, Settings::USER_LIST_SORT_DEFAULTS);
 assertSame(false, $onlyGlobalOn['enabled'], 'Enabling general config alone must keep sorting disabled for users who have not opted in');
@@ -590,33 +594,41 @@ $bothOnInherit = Settings::resolveListSort($globalOnConfig, [
 assertSame(true, $bothOnInherit['enabled'], 'Sorting activates when both general and user config are enabled');
 assertSame('most_used', $bothOnInherit['mode'], 'Empty user mode inherits global default_list_sort');
 assertSame(true, $bothOnInherit['scopes']['menus'], 'Allowed menus scope is active');
-assertSame(true, $bothOnInherit['scopes']['cards'], 'Allowed cards scope is active');
-assertSame(false, $bothOnInherit['scopes']['tables'], 'Globally disabled tables scope stays disabled even if user checked it');
+assertSame(false, $bothOnInherit['scopes']['cards'], 'Cards scope must always remain disabled even if legacy config has true');
+assertSame(false, $bothOnInherit['scopes']['tables'], 'Tables scope must always remain disabled even if legacy config has true');
 
 $bothOnCustom = Settings::resolveListSort($globalOnConfig, [
     'enabled' => true,
     'mode'    => 'alpha_asc',
     'menus'   => true,
-    'cards'   => false,
+    'cards'   => true,
     'tables'  => true,
 ]);
 assertSame('alpha_asc', $bothOnCustom['mode'], 'Explicit user mode overrides global default');
-assertSame(false, $bothOnCustom['scopes']['cards'], 'User-unchecked cards scope is respected');
+assertSame(false, $bothOnCustom['scopes']['cards'], 'Cards scope stays disabled');
+assertSame(false, $bothOnCustom['scopes']['tables'], 'Tables scope stays disabled');
 
-$decodedUser = Settings::decodeUserListSort('{"enabled":true,"mode":"recently_used","menus":true,"cards":false,"tables":true}');
+$decodedUser = Settings::decodeUserListSort('{"enabled":true,"mode":"recently_used","menus":true,"cards":true,"tables":true}');
 assertSame(true, $decodedUser['enabled'], 'decodeUserListSort preserves enabled=true');
 assertSame('recently_used', $decodedUser['mode'], 'decodeUserListSort preserves valid mode');
-assertSame(false, $decodedUser['cards'], 'decodeUserListSort preserves cards=false');
+assertSame(false, $decodedUser['cards'], 'decodeUserListSort forces legacy cards=true to false');
+assertSame(false, $decodedUser['tables'], 'decodeUserListSort forces legacy tables=true to false');
 
 $decodedBad = Settings::decodeUserListSort('{"enabled":true,"mode":"../evil"}');
 assertSame('', $decodedBad['mode'], 'decodeUserListSort strips invalid mode');
 assertSame(false, Settings::decodeUserListSort('not-json')['enabled'], 'Malformed user JSON fails closed to disabled');
 
-$userFormDefault = ConfigForm::validateUserListSort(['scopes_submitted' => '1', 'menus' => '1']);
+$userFormDefault = ConfigForm::validateUserListSort(['scopes_submitted' => '1', 'menus' => '1', 'cards' => '1', 'tables' => '1']);
 assertSame([], $userFormDefault['errors'], 'Valid disabled user form passes');
 assertSame(false, $userFormDefault['pref']['enabled'], 'Unchecked user enabled switch saves false');
-assertSame(true, $userFormDefault['pref']['menus'], 'Checked user menus scope saves true');
-assertSame(false, $userFormDefault['pref']['cards'], 'Unchecked user cards scope saves false');
+assertSame(true, $userFormDefault['pref']['menus'], 'Menus scope stays true');
+assertSame(false, $userFormDefault['pref']['cards'], 'validateUserListSort always forces cards=false');
+assertSame(false, $userFormDefault['pref']['tables'], 'validateUserListSort always forces tables=false');
+
+$globalFormValidated = ConfigForm::validate($validPost + ['list_sort_submitted' => '1', 'list_sort_cards' => '1', 'list_sort_tables' => '1'], [1, 4]);
+assertSame('0', $globalFormValidated['values']['list_sort_cards'], 'ConfigForm::validate forces list_sort_cards=0');
+assertSame('0', $globalFormValidated['values']['list_sort_tables'], 'ConfigForm::validate forces list_sort_tables=0');
+assertSame('1', $globalFormValidated['values']['list_sort_menus'], 'ConfigForm::validate keeps list_sort_menus=1');
 
 $userFormInvalid = ConfigForm::validateUserListSort(['enabled' => '1', 'mode' => 'drop_table']);
 assertTrue(count($userFormInvalid['errors']) >= 1, 'Invalid user list sort mode is rejected');
@@ -1150,6 +1162,112 @@ foreach ([
         "Proxy mode SSRF check must still block {$blockedInProxyMode}"
     );
 }
+
+// 18. Navigation-menu-only sorting guard & zero-FOUC Company Brand runtime CSS
+$listSortJs = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-list-sort.js');
+foreach (['table.search-results', 'table.table', 'sortSafeTable', 'isSafeListTable', '.service-catalog', '.dashboard'] as $forbiddenToken) {
+    assertTrue(
+        !str_contains($listSortJs, $forbiddenToken),
+        "aurora-list-sort.js must not target {$forbiddenToken} (sorting is strictly limited to navigation menus)"
+    );
+}
+assertTrue(
+    str_contains($listSortJs, 'ul.navbar-nav[id^="menu_"]') && str_contains($listSortJs, '.dropdown-menu-columns'),
+    'aurora-list-sort.js must keep sorting GLPI navigation menus and dropdown columns'
+);
+
+$darkCompanyResolved = ThemeResolver::resolve('aurora-company', 0, [
+    'company_base_mode'  => 'dark',
+    'company_primary'    => '#e11d48',
+    'company_secondary'  => '#f59e0b',
+    'company_sidebar_bg' => '#0f172a',
+    'company_sidebar_fg' => '#f8fafc',
+]);
+$darkRuntimeCss = ThemeResolver::renderRuntimeCss($darkCompanyResolved, $palettesDir);
+assertTrue(
+    str_contains($darkRuntimeCss, 'html:root[data-glpi-theme="aurora-company"]')
+    && str_contains($darkRuntimeCss, 'color-scheme: dark;')
+    && str_contains($darkRuntimeCss, '--tblr-primary: #e11d48;')
+    && str_contains($darkRuntimeCss, '--tblr-link-color: #f59e0b;')
+    && str_contains($darkRuntimeCss, '--glpi-mainmenu-bg: #0f172a;'),
+    'renderRuntimeCss must emit dark aurora-company tokens cleanly'
+);
+assertTrue(
+    !str_contains($darkRuntimeCss, 'html:root:not([data-aurora-hydrated])'),
+    'renderRuntimeCss must NOT emit pre-hydration rule when source === user'
+);
+
+$lightGlobalCompanyResolved = ThemeResolver::resolve('', 0, [
+    'global_default_palette' => 'aurora-company',
+    'company_base_mode'      => 'light',
+    'company_primary'        => '#0284c7',
+    'company_secondary'      => '#0f766e',
+    'company_sidebar_bg'     => '#ffffff',
+    'company_sidebar_fg'     => '#0f172a',
+]);
+$lightRuntimeCss = ThemeResolver::renderRuntimeCss($lightGlobalCompanyResolved, $palettesDir);
+assertTrue(
+    str_contains($lightRuntimeCss, 'color-scheme: light;')
+    && str_contains($lightRuntimeCss, '--tblr-body-bg: #f4f6fa;')
+    && str_contains($lightRuntimeCss, '--tblr-primary: #0284c7;')
+    && str_contains($lightRuntimeCss, 'html:root:not([data-aurora-hydrated])'),
+    'renderRuntimeCss must emit light surface tokens and pre-hydration rule for global aurora-company default'
+);
+
+$staticGlobalResolved = ThemeResolver::resolve('', 4, [
+    'global_default_palette' => '',
+    'profile_rules' => [
+        4 => [
+            'palette'            => 'aurora-dracula',
+            'use_company_colors' => false,
+            'primary'            => '',
+            'secondary'          => '',
+            'sidebar_bg'         => '',
+            'sidebar_fg'         => '',
+        ],
+    ],
+]);
+$staticRuntimeCss = ThemeResolver::renderRuntimeCss($staticGlobalResolved, $palettesDir);
+assertTrue(
+    str_contains($staticRuntimeCss, 'html:root:not([data-aurora-hydrated])')
+    && str_contains($staticRuntimeCss, '--glpi-palette-color-1: #191a24;')
+    && !str_contains($staticRuntimeCss, '$is-dark'),
+    'renderRuntimeCss must emit pre-hydration static palette variables without raw SCSS directives'
+);
+
+$injectedCssResolved = $darkCompanyResolved;
+$injectedCssResolved['css_vars']['--tblr-danger'] = 'red; background:url(https://evil.test)';
+$sanitizedRuntimeCss = ThemeResolver::renderRuntimeCss($injectedCssResolved, $palettesDir);
+assertTrue(
+    !str_contains($sanitizedRuntimeCss, 'evil.test') && !str_contains($sanitizedRuntimeCss, 'background:url'),
+    'renderRuntimeCss must strip unsafe CSS property values'
+);
+
+$hashA = ThemeResolver::runtimeCssHash($darkCompanyResolved);
+$hashB = ThemeResolver::runtimeCssHash($lightGlobalCompanyResolved);
+assertTrue(
+    preg_match('/^[a-f0-9]{12}$/', $hashA) === 1 && $hashA !== $hashB,
+    'runtimeCssHash must emit a deterministic 12-hex hash that changes when brand colors or mode change'
+);
+
+$setupSrc = (string) file_get_contents(dirname(__DIR__) . '/setup.php');
+assertTrue(
+    str_contains($setupSrc, "ajax/theme_css.php?v=' . \$themeCssHash"),
+    'setup.php must register ajax/theme_css.php?v= in Hooks::ADD_HEADER_TAG'
+);
+assertTrue(
+    str_contains($configPhpSrc, 'clearCompiledCssCache()'),
+    'front/config.php must invalidate GLPI compiled SCSS cache when saving Company Brand colors'
+);
+$palettesCssSrc = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-palettes.css');
+assertTrue(
+    str_contains($palettesCssSrc, ':root[data-glpi-theme="aurora-company"][data-glpi-theme-dark="0"]'),
+    'aurora-palettes.css must match GLPI data-glpi-theme-dark="0" for light Company Brand'
+);
+assertTrue(
+    str_contains($switcherJs, 'hydrateTheme()') && str_contains($switcherJs, 'data-aurora-hydrated'),
+    'aurora-switcher.js must hydrate synchronously and mark data-aurora-hydrated'
+);
 
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

@@ -145,6 +145,7 @@
       root.removeAttribute('data-aurora-company-mode');
       clearCustomVars();
     }
+    root.setAttribute('data-aurora-hydrated', '1');
     syncSidebarTone();
   }
 
@@ -254,11 +255,7 @@
     return found;
   }
 
-  function mountSwitcher() {
-    if (document.querySelector('.aurora-switcher')) {
-      return;
-    }
-
+  function hydrateTheme() {
     const palettes = loadPalettes();
     const ajaxUrl = readMeta('aurora-themes-ajax');
     const resolved = loadResolved();
@@ -281,14 +278,18 @@
             companyMode: companyMode,
             cssVars: resolved.css_vars || null
           });
+        } else {
+          document.documentElement.setAttribute('data-aurora-hydrated', '1');
         }
       } else if (resolved.palette && palettes.some(function (p) { return p.id === resolved.palette; })) {
-        // Profile or global rule applies automatically when the user has no personal override.
+        // Profile, entity, or global rule applies automatically when the user has no personal override.
         applyTheme(resolved.palette, palettes, {
           animate: false,
           companyMode: companyMode,
           cssVars: resolved.css_vars || null
         });
+      } else {
+        document.documentElement.setAttribute('data-aurora-hydrated', '1');
       }
     } else {
       // Standalone mode (e.g. preview.html without GLPI metadata).
@@ -306,6 +307,8 @@
       if (initial && palettes.some(function (p) { return p.id === initial; })) {
         selectedUserOverride = initial;
         applyTheme(initial, palettes, { animate: false, companyMode: companyMode });
+      } else {
+        document.documentElement.setAttribute('data-aurora-hydrated', '1');
       }
     }
 
@@ -317,6 +320,32 @@
     }
     applyAnimations(animationsEnabled);
     syncSidebarTone();
+
+    return {
+      palettes: palettes,
+      ajaxUrl: ajaxUrl,
+      companyMode: companyMode,
+      companyVars: companyVars,
+      profileDefault: profileDefault,
+      selectedUserOverride: selectedUserOverride,
+      animationsEnabled: animationsEnabled
+    };
+  }
+
+  const initialState = hydrateTheme();
+
+  function mountSwitcher() {
+    if (document.querySelector('.aurora-switcher')) {
+      return;
+    }
+
+    const palettes = initialState.palettes;
+    const ajaxUrl = initialState.ajaxUrl;
+    const companyMode = initialState.companyMode;
+    const companyVars = initialState.companyVars;
+    const profileDefault = initialState.profileDefault;
+    let selectedUserOverride = initialState.selectedUserOverride;
+    let animationsEnabled = initialState.animationsEnabled;
 
     // Expose a small API for preview.html / profile simulation without polluting globals.
     window.AuroraThemes = {
@@ -505,7 +534,7 @@
         const selectId = 'aurora-switcher-sort-select' + (index > 0 ? '-' + index : '');
         const sortTitle = document.createElement('label');
         sortTitle.setAttribute('for', selectId);
-        sortTitle.textContent = 'List order (visual)';
+        sortTitle.textContent = 'Menu order (visual)';
         sortHeader.appendChild(sortTitle);
 
         const resetUsageBtn = document.createElement('button');

@@ -7,6 +7,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **Eliminated Company Brand theme flash (FOUC)** when applying a URL-extracted or custom
+  brand palette (`ThemeResolver::renderRuntimeCss()`, `ajax/theme_css.php`, `setup.php`,
+  `front/config.php`, `aurora-palettes.css`, `aurora-switcher.js`): deliver resolved brand
+  CSS variables and light/dark surfaces directly in `<head>` via a cache-busted, fail-open
+  stylesheet, clear GLPI's compiled SCSS cache when saving Company Brand settings, match
+  `data-glpi-theme-dark="0"` for light `aurora-company` in `aurora-palettes.css`, and hydrate
+  `aurora-switcher.js` synchronously with `data-aurora-hydrated`.
+- **Navigation-menu-only visual sorting** (`aurora-list-sort.js`, `Settings`, `ConfigForm`,
+  `front/config.php`, `PreferenceTab.php`, `aurora-switcher.js`): removed client-side table
+  and card grid sorting so GLPI data lists (Tickets, Computers, Assets, search results) and
+  dashboards are never reordered or affected.
+
 ## [1.3.2] - 2026-12-09
 
 ### Fixed

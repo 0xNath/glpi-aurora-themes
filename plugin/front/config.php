@@ -55,8 +55,10 @@ if (isset($_POST['save_aurora_config'])) {
         \Config::setConfigurationValues(Settings::CONTEXT, $result['values']);
         Settings::reset();
 
-        $sync = (new ThemeInstaller())->syncCompanyPalette(Settings::structured());
+        $installer = new ThemeInstaller();
+        $sync = $installer->syncCompanyPalette(Settings::structured());
         if ($sync['written']) {
+            $installer->clearCompiledCssCache();
             \Session::addMessageAfterRedirect(
                 $esc('Aurora Themes configuration saved and Company Brand SCSS palette synced.')
             );
@@ -195,26 +197,26 @@ echo '</div>';
 
 echo '</div></div>';
 
-// --- Card 2: Aesthetic Client-Side List Sorting ---
+// --- Card 2: Aesthetic Client-Side Menu Sorting ---
 echo '<div class="card mb-4">';
-echo '<div class="card-header"><h2 class="card-title h3 mb-0">Aesthetic List Sorting (Client-Side)</h2></div>';
+echo '<div class="card-header"><h2 class="card-title h3 mb-0">Aesthetic Navigation Menu Sorting (Client-Side)</h2></div>';
 echo '<div class="card-body">';
-echo '<p class="text-secondary mb-3">Purely visual client-side ordering for GLPI menus, card grids, and non-form list tables. ';
-echo 'Never alters GLPI forms, pagination, or server data. Disabled by default in both global and user settings; once enabled here, each user can opt in under <em>My Settings &rarr; Aurora Themes</em>.</p>';
+echo '<p class="text-secondary mb-3">Purely visual client-side ordering strictly for GLPI navigation menus and submenus. ';
+echo 'Never filters or reorders Tickets, Computers, Assets, search lists, dashboards, or forms. Disabled by default in both global and user settings; once enabled here, each user can opt in under <em>My Settings &rarr; Aurora Themes</em>.</p>';
 echo '<input type="hidden" name="list_sort_submitted" value="1">';
 
 echo '<div class="mb-3">';
 echo '<label class="form-check form-switch">';
 echo '<input class="form-check-input" type="checkbox" id="aurora-list-sort-enabled" name="list_sort_enabled" value="1"'
     . ($config['list_sort_enabled'] ? ' checked' : '') . '>';
-echo '<span class="form-check-label fw-semibold">Enable aesthetic list sorting globally</span>';
+echo '<span class="form-check-label fw-semibold">Enable aesthetic navigation menu sorting globally</span>';
 echo '</label>';
-echo '<div class="form-hint">Off by default. Users still keep sorting disabled individually until they turn it on in their own preferences.</div>';
+echo '<div class="form-hint">Off by default. Users still keep menu sorting disabled individually until they turn it on in their own preferences.</div>';
 echo '</div>';
 
 echo '<div class="row g-3 align-items-end">';
 echo '<div class="col-md-5">';
-echo '<label class="form-label" for="aurora-default-list-sort">Default list sorting mode</label>';
+echo '<label class="form-label" for="aurora-default-list-sort">Default navigation menu order</label>';
 echo '<select class="form-select" id="aurora-default-list-sort" name="default_list_sort">';
 foreach (Settings::LIST_SORT_MODES as $modeKey => $modeLabel) {
     $sel = $config['default_list_sort'] === $modeKey ? ' selected' : '';
@@ -224,21 +226,7 @@ echo '</select>';
 echo '</div>';
 
 echo '<div class="col-md-7">';
-echo '<div class="form-label">Apply aesthetic sorting to</div>';
-echo '<div class="d-flex flex-wrap gap-3">';
-echo '<label class="form-check form-switch mb-0">';
-echo '<input class="form-check-input" type="checkbox" name="list_sort_menus" value="1"' . ($config['list_sort_menus'] ? ' checked' : '') . '>';
-echo '<span class="form-check-label">Navigation menus &amp; submenus (CSS order)</span>';
-echo '</label>';
-echo '<label class="form-check form-switch mb-0">';
-echo '<input class="form-check-input" type="checkbox" name="list_sort_cards" value="1"' . ($config['list_sort_cards'] ? ' checked' : '') . '>';
-echo '<span class="form-check-label">Helpdesk &amp; dashboard card grids (CSS order)</span>';
-echo '</label>';
-echo '<label class="form-check form-switch mb-0">';
-echo '<input class="form-check-input" type="checkbox" name="list_sort_tables" value="1"' . ($config['list_sort_tables'] ? ' checked' : '') . '>';
-echo '<span class="form-check-label">List tables (non-form rows)</span>';
-echo '</label>';
-echo '</div>';
+echo '<div class="form-hint">Scope: applies strictly to GLPI topbar, sidebar, and dropdown navigation menus (GLPI Tickets, Computers, Assets, and search tables are never altered).</div>';
 echo '</div>';
 echo '</div>';
 

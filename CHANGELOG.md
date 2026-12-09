@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-09
+
 ### Fixed
 - **Eliminated Company Brand theme flash (FOUC)** when applying a URL-extracted or custom
   brand palette (`ThemeResolver::renderRuntimeCss()`, `ajax/theme_css.php`, `setup.php`,

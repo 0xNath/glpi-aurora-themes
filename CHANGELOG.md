@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-09
+
 ### Fixed
 - **Form & AJAX POST URLs on out-of-tree marketplace directories (`Settings::pluginWebDir()`)**:
   removed `Plugin::getWebDir('aurorathemes', false)` and always resolve the plugin web path as

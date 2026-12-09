@@ -131,7 +131,7 @@ final class EntityTab extends CommonGLPI
 
         if ($canEdit) {
             $extractEndpoint = $webDir . '/ajax/extract_colors.php';
-            echo '<div class="rounded border bg-body-tertiary p-3 mb-3" data-aurora-extractor="entity" data-aurora-endpoint="' . $esc($extractEndpoint) . '">';
+            echo '<div class="rounded border aurora-extractor-box p-3 mb-3" data-aurora-extractor="entity" data-aurora-endpoint="' . $esc($extractEndpoint) . '">';
             echo '<label class="form-label fw-semibold" for="aurora-entity-url">Auto-detect colors from entity website</label>';
             echo '<div class="input-group">';
             echo '<input type="url" class="form-control aurora-extract-url" id="aurora-entity-url" '

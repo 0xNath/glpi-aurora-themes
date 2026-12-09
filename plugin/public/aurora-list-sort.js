@@ -169,6 +169,59 @@
     return pruneUsageMap(next);
   }
 
+  /**
+   * Distribute sorted items across multi-column GLPI dropdown menus while preserving
+   * each column's original capacity (e.g. [6, 6, 1] for GLPI's 6-items-per-column layout).
+   * Restores exact original column placement when mode === 'default'.
+   *
+   * @param {Array<{key: string, label: string, origIndex: number, origCol?: number}>} items
+   * @param {number[]} capacities
+   * @param {string} mode
+   * @param {Record<string, {count: number, lastUsed: number}>} usageMap
+   * @returns {Array<Array<object>>}
+   */
+  function distributeIntoColumns(items, capacities, mode, usageMap) {
+    const safeMode = VALID_MODES.indexOf(mode) !== -1 ? mode : 'default';
+    const colCount = Array.isArray(capacities) && capacities.length > 0 ? capacities.length : 1;
+    const columns = [];
+    for (let i = 0; i < colCount; i++) {
+      columns.push([]);
+    }
+
+    if (safeMode === 'default') {
+      const sorted = computeOrder(items, 'default', usageMap);
+      const hasOrigCol = sorted.every(function (item) {
+        return typeof item.origCol === 'number' && item.origCol >= 0 && item.origCol < colCount;
+      });
+      if (hasOrigCol) {
+        sorted.forEach(function (item) {
+          columns[item.origCol].push(item);
+        });
+        return columns;
+      }
+      let offset = 0;
+      for (let c = 0; c < colCount; c++) {
+        const cap = c === colCount - 1
+          ? (sorted.length - offset)
+          : Math.max(0, Number(capacities[c]) || 0);
+        columns[c] = sorted.slice(offset, offset + cap);
+        offset += cap;
+      }
+      return columns;
+    }
+
+    const ordered = computeOrder(items, safeMode, usageMap);
+    let offset = 0;
+    for (let c = 0; c < colCount; c++) {
+      const cap = c === colCount - 1
+        ? (ordered.length - offset)
+        : Math.max(0, Number(capacities[c]) || 0);
+      columns[c] = ordered.slice(offset, offset + cap);
+      offset += cap;
+    }
+    return columns;
+  }
+
   // Export pure helpers for Node unit tests without requiring a DOM.
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
@@ -176,6 +229,7 @@
       MODE_LABELS: MODE_LABELS,
       normalizeUsageKey: normalizeUsageKey,
       computeOrder: computeOrder,
+      distributeIntoColumns: distributeIntoColumns,
       pruneUsageMap: pruneUsageMap,
       recordUsageEntry: recordUsageEntry
     };
@@ -252,7 +306,11 @@
   }
 
   function extractItemLabel(el) {
-    const titleEl = el.querySelector('.nav-link-title, .card-title, a, h3, h4, h5');
+    // Prefer explicit GLPI menu label elements first so top-level nav items read
+    // their own `.menu-label` instead of the first nested dropdown link.
+    const titleEl = el.querySelector(
+      ':scope > .nav-link .menu-label, :scope > .menu-label, .menu-label, .text-wrap, .nav-link-title, .card-title, a, h3, h4, h5'
+    );
     const text = (titleEl ? titleEl.textContent : el.textContent) || '';
     return text.replace(/\s+/g, ' ').trim();
   }
@@ -260,6 +318,10 @@
   function extractItemHref(el) {
     if (el.tagName === 'A') {
       return el.getAttribute('href') || '';
+    }
+    if (el.classList && el.classList.contains('nav-item')) {
+      const directLink = el.querySelector(':scope > a[href]');
+      return directLink ? (directLink.getAttribute('href') || '') : '';
     }
     const link = el.querySelector('a[href]');
     return link ? (link.getAttribute('href') || '') : '';
@@ -308,8 +370,13 @@
       return;
     }
 
-    // Ensure container is flex or grid so CSS `order` takes effect cleanly.
+    // Never reveal hidden containers (e.g. closed Bootstrap dropdowns) by overriding display:none.
     const computed = window.getComputedStyle(container).display;
+    if (computed === 'none') {
+      return;
+    }
+
+    // Ensure container is flex or grid so CSS `order` takes effect cleanly.
     if (computed !== 'flex' && computed !== 'inline-flex' && computed !== 'grid' && computed !== 'inline-grid') {
       container.style.display = 'flex';
       container.style.flexDirection = 'column';
@@ -320,6 +387,137 @@
     ordered.forEach(function (item, rank) {
       // Start at 1 so brand headers / pinned elements with default order:0 stay at the top.
       item.el.style.order = String(rank + 1);
+    });
+  }
+
+  /**
+   * Reversible sorting across one or more `.dropdown-menu-column` containers (GLPI 11/12
+   * renders submenu links in 6-item columns inside `.dropdown-menu-columns`).
+   * Preserves original column capacities and restores exact placement on `default`.
+   */
+  function sortDropdownColumns(columnsContainer, mode, usageMap) {
+    const colEls = Array.prototype.slice.call(columnsContainer.children).filter(function (c) {
+      return c.matches('.dropdown-menu-column');
+    });
+    if (colEls.length === 0) {
+      return;
+    }
+
+    if (!columnsContainer.hasAttribute('data-aurora-col-caps')) {
+      const initialCaps = colEls.map(function (col) {
+        return Array.prototype.slice.call(col.children).filter(function (el) {
+          return el.matches('a.dropdown-item') && !el.hasAttribute('data-aurora-sort-ignore');
+        }).length;
+      });
+      columnsContainer.setAttribute('data-aurora-col-caps', initialCaps.join(','));
+    }
+
+    const capacities = (columnsContainer.getAttribute('data-aurora-col-caps') || '')
+      .split(',')
+      .map(function (n) { return parseInt(n, 10) || 0; });
+
+    const items = [];
+    let seq = 0;
+    colEls.forEach(function (col, colIdx) {
+      Array.prototype.slice.call(col.children).forEach(function (el) {
+        if (!el.matches('a.dropdown-item') || el.hasAttribute('data-aurora-sort-ignore')) {
+          return;
+        }
+        if (!el.hasAttribute('data-aurora-orig-idx')) {
+          el.setAttribute('data-aurora-orig-idx', String(seq));
+        }
+        if (!el.hasAttribute('data-aurora-orig-col')) {
+          el.setAttribute('data-aurora-orig-col', String(colIdx));
+        }
+        seq += 1;
+        const label = extractItemLabel(el);
+        const href = extractItemHref(el);
+        items.push({
+          el: el,
+          key: normalizeUsageKey(href, label),
+          label: label,
+          origIndex: parseInt(el.getAttribute('data-aurora-orig-idx') || '0', 10),
+          origCol: parseInt(el.getAttribute('data-aurora-orig-col') || String(colIdx), 10)
+        });
+      });
+    });
+
+    if (items.length < 2) {
+      return;
+    }
+
+    const targetCols = distributeIntoColumns(items, capacities, mode, usageMap);
+    let changed = false;
+    for (let c = 0; c < colEls.length; c++) {
+      const currentLinks = Array.prototype.slice.call(colEls[c].children).filter(function (el) {
+        return el.matches('a.dropdown-item') && !el.hasAttribute('data-aurora-sort-ignore');
+      });
+      const desired = targetCols[c] || [];
+      if (currentLinks.length !== desired.length) {
+        changed = true;
+        break;
+      }
+      for (let i = 0; i < desired.length; i++) {
+        if (currentLinks[i] !== desired[i].el) {
+          changed = true;
+          break;
+        }
+      }
+      if (changed) {
+        break;
+      }
+    }
+    if (!changed) {
+      return;
+    }
+
+    for (let c = 0; c < colEls.length; c++) {
+      const desired = targetCols[c] || [];
+      desired.forEach(function (item) {
+        colEls[c].appendChild(item.el);
+      });
+    }
+  }
+
+  /**
+   * Reversible sorting for flat `.dropdown-menu` containers that hold direct `a.dropdown-item`
+   * links without `.dropdown-menu-columns` (safe even while the dropdown is closed / display:none).
+   */
+  function sortFlatDropdownMenu(menu, mode, usageMap) {
+    const links = Array.prototype.slice.call(menu.children).filter(function (el) {
+      return el.matches('a.dropdown-item') && !el.hasAttribute('data-aurora-sort-ignore');
+    });
+    if (links.length < 2) {
+      return;
+    }
+
+    const items = links.map(function (el, idx) {
+      if (!el.hasAttribute('data-aurora-orig-idx')) {
+        el.setAttribute('data-aurora-orig-idx', String(idx));
+      }
+      const label = extractItemLabel(el);
+      const href = extractItemHref(el);
+      return {
+        el: el,
+        key: normalizeUsageKey(href, label),
+        label: label,
+        origIndex: parseInt(el.getAttribute('data-aurora-orig-idx') || String(idx), 10)
+      };
+    });
+
+    const ordered = computeOrder(items, mode, usageMap);
+    let changed = false;
+    for (let i = 0; i < ordered.length; i++) {
+      if (links[i] !== ordered[i].el) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) {
+      return;
+    }
+    ordered.forEach(function (item) {
+      menu.appendChild(item.el);
     });
   }
 
@@ -434,20 +632,36 @@
     try {
       const usageMap = loadUsageMap();
 
-      // 1. Navigation menus & submenus (pure CSS `order`)
+      // 1. Navigation menus & submenus (horizontal topbar + vertical sidebar)
       if (serverConfig.scopes.menus) {
-        // GLPI 11/12 sidebar nav lists (ul.navbar-nav) & direct nav-link lists (e.g. preview.html aside.navbar)
-        document.querySelectorAll('aside.navbar .navbar-nav, .navbar-vertical .navbar-nav, .navbar-vertical .dropdown-menu').forEach(function (nav) {
+        // 1a. GLPI 11/12 main navigation (ul.navbar-nav[id^="menu_"]) & sidebar nav lists
+        document.querySelectorAll('ul.navbar-nav[id^="menu_"], aside.navbar .navbar-nav, .navbar-vertical .navbar-nav').forEach(function (nav) {
           if (nav.closest('.aurora-switcher')) {
             return;
           }
           const children = Array.prototype.slice.call(nav.children).filter(function (c) {
-            return c.matches('.nav-item, .dropdown-item, a.nav-link');
+            return c.matches('.nav-item, a.nav-link') && !c.classList.contains('aurora-switcher');
           });
           sortFlexContainer(nav, children, currentMode, usageMap);
         });
 
-        // Standalone aside.navbar containing direct a.nav-link children (no nested .navbar-nav)
+        // 1b. GLPI 11/12 multi-column dropdown submenus (horizontal & vertical layouts)
+        document.querySelectorAll('ul.navbar-nav[id^="menu_"] .dropdown-menu-columns, aside.navbar .dropdown-menu-columns, .navbar-vertical .dropdown-menu-columns').forEach(function (colsContainer) {
+          if (colsContainer.closest('.aurora-switcher')) {
+            return;
+          }
+          sortDropdownColumns(colsContainer, currentMode, usageMap);
+        });
+
+        // 1c. Flat dropdown submenus without .dropdown-menu-columns
+        document.querySelectorAll('ul.navbar-nav[id^="menu_"] .dropdown-menu, .navbar-vertical .dropdown-menu').forEach(function (menu) {
+          if (menu.closest('.aurora-switcher') || menu.querySelector('.dropdown-menu-columns')) {
+            return;
+          }
+          sortFlatDropdownMenu(menu, currentMode, usageMap);
+        });
+
+        // 1d. Standalone aside.navbar containing direct a.nav-link children (e.g. preview.html)
         document.querySelectorAll('aside.navbar').forEach(function (aside) {
           if (aside.querySelector('.navbar-nav')) {
             return;
@@ -526,7 +740,7 @@
         return;
       }
       const interactive = target.closest(
-        'aside.navbar a.nav-link, .navbar-vertical a.dropdown-item, .service-catalog a, table.search-results tbody a, table.table tbody a, .aurora-interactive-card'
+        'ul[id^="menu_"] a.dropdown-item, ul[id^="menu_"] a.nav-link, aside.navbar a.nav-link, .navbar-vertical a.dropdown-item, .service-catalog a, table.search-results tbody a, table.table tbody a, .aurora-interactive-card'
       );
       if (!interactive) {
         return;
@@ -537,7 +751,21 @@
       if (!key) {
         return;
       }
-      const updated = recordUsageEntry(loadUsageMap(), key, Date.now());
+      const now = Date.now();
+      let updated = recordUsageEntry(loadUsageMap(), key, now);
+
+      // When clicking a submenu item, also record usage on its parent top-level menu
+      // so top-level GLPI menus rank accurately in most_used / recently_used modes.
+      const parentNavItem = interactive.matches('a.dropdown-item')
+        ? interactive.closest('ul[id^="menu_"] > li.nav-item, .navbar-nav > li.nav-item')
+        : null;
+      if (parentNavItem) {
+        const parentKey = normalizeUsageKey(extractItemHref(parentNavItem), extractItemLabel(parentNavItem));
+        if (parentKey && parentKey !== key) {
+          updated = recordUsageEntry(updated, parentKey, now);
+        }
+      }
+
       saveUsageMap(updated);
 
       if (currentMode === 'most_used' || currentMode === 'recently_used') {
@@ -572,6 +800,7 @@
     clearUsage: clearUsage,
     applyAll: applyAll,
     computeOrder: computeOrder,
+    distributeIntoColumns: distributeIntoColumns,
     normalizeUsageKey: normalizeUsageKey
   };
 

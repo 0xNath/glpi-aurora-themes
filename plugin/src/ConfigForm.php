@@ -68,15 +68,9 @@ final class ConfigForm
             $errors[] = 'Invalid default list sorting mode selected.';
             $defaultListSort = 'default';
         }
-        $listSortMenus = array_key_exists('list_sort_submitted', $post)
-            ? (!empty($post['list_sort_menus']) ? '1' : '0')
-            : '1';
-        $listSortCards = array_key_exists('list_sort_submitted', $post)
-            ? (!empty($post['list_sort_cards']) ? '1' : '0')
-            : '1';
-        $listSortTables = array_key_exists('list_sort_submitted', $post)
-            ? (!empty($post['list_sort_tables']) ? '1' : '0')
-            : '1';
+        $listSortMenus = '1';
+        $listSortCards = '0';
+        $listSortTables = '0';
 
         $validProfileSet = array_fill_keys($validProfileIds, true);
         $rawProfiles = is_array($post['profiles'] ?? null) ? $post['profiles'] : [];
@@ -281,10 +275,9 @@ final class ConfigForm
             $mode = '';
         }
 
-        $scopesSubmitted = array_key_exists('scopes_submitted', $post);
-        $menus = $scopesSubmitted ? !empty($post['menus']) : true;
-        $cards = $scopesSubmitted ? !empty($post['cards']) : true;
-        $tables = $scopesSubmitted ? !empty($post['tables']) : true;
+        $menus = true;
+        $cards = false;
+        $tables = false;
 
         return [
             'pref' => [

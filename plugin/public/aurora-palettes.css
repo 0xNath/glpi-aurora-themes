@@ -138,7 +138,8 @@
   --aurora-scrollbar-track: #0f172a;
 }
 
-:root[data-glpi-theme="aurora-company"][data-aurora-company-mode="light"] {
+:root[data-glpi-theme="aurora-company"][data-aurora-company-mode="light"],
+:root[data-glpi-theme="aurora-company"][data-glpi-theme-dark="0"] {
   color-scheme: light;
   --tblr-dark: #1e293b;
   --tblr-light: #f8fafc;

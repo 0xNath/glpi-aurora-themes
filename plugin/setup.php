@@ -185,7 +185,17 @@ function plugin_init_aurorathemes(): void
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
         );
 
+        $themeCssHash = ThemeResolver::runtimeCssHash($resolved);
+
         $PLUGIN_HOOKS[Hooks::ADD_HEADER_TAG]['aurorathemes'] = [
+            [
+                'tag'        => 'link',
+                'properties' => [
+                    'rel'  => 'stylesheet',
+                    'type' => 'text/css',
+                    'href' => rtrim($webDir, '/') . '/ajax/theme_css.php?v=' . $themeCssHash,
+                ],
+            ],
             [
                 'tag'        => 'meta',
                 'properties' => [

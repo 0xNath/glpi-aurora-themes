@@ -37,8 +37,8 @@ final class Settings
         'enabled' => false,
         'mode'    => '',
         'menus'   => true,
-        'cards'   => true,
-        'tables'  => true,
+        'cards'   => false,
+        'tables'  => false,
     ];
 
     /** @var array<string, string> */
@@ -55,8 +55,8 @@ final class Settings
         'list_sort_enabled'          => '0',
         'default_list_sort'          => 'default',
         'list_sort_menus'            => '1',
-        'list_sort_cards'            => '1',
-        'list_sort_tables'           => '1',
+        'list_sort_cards'            => '0',
+        'list_sort_tables'           => '0',
         'last_native_global_palette' => '',
         'last_aurora_global_palette' => '',
     ];
@@ -448,8 +448,8 @@ final class Settings
             'enabled' => !empty($decoded['enabled']),
             'mode'    => $mode,
             'menus'   => array_key_exists('menus', $decoded) ? (bool) $decoded['menus'] : true,
-            'cards'   => array_key_exists('cards', $decoded) ? (bool) $decoded['cards'] : true,
-            'tables'  => array_key_exists('tables', $decoded) ? (bool) $decoded['tables'] : true,
+            'cards'   => false,
+            'tables'  => false,
         ];
     }
 
@@ -497,9 +497,9 @@ final class Settings
         $normalized = [
             'enabled' => !empty($pref['enabled']),
             'mode'    => $mode,
-            'menus'   => !empty($pref['menus']),
-            'cards'   => !empty($pref['cards']),
-            'tables'  => !empty($pref['tables']),
+            'menus'   => array_key_exists('menus', $pref) ? (bool) $pref['menus'] : true,
+            'cards'   => false,
+            'tables'  => false,
         ];
 
         $encoded = json_encode($normalized, JSON_UNESCAPED_SLASHES);
@@ -550,12 +550,7 @@ final class Settings
             : 'default';
 
         $globalMenus = array_key_exists('list_sort_menus', $config) ? (bool) $config['list_sort_menus'] : true;
-        $globalCards = array_key_exists('list_sort_cards', $config) ? (bool) $config['list_sort_cards'] : true;
-        $globalTables = array_key_exists('list_sort_tables', $config) ? (bool) $config['list_sort_tables'] : true;
-
         $userMenus = array_key_exists('menus', $userPref) ? (bool) $userPref['menus'] : true;
-        $userCards = array_key_exists('cards', $userPref) ? (bool) $userPref['cards'] : true;
-        $userTables = array_key_exists('tables', $userPref) ? (bool) $userPref['tables'] : true;
 
         return [
             'enabled'       => $effectiveEnabled,
@@ -565,8 +560,8 @@ final class Settings
             'defaultMode'   => $globalMode,
             'scopes'        => [
                 'menus'  => $effectiveEnabled && $globalMenus && $userMenus,
-                'cards'  => $effectiveEnabled && $globalCards && $userCards,
-                'tables' => $effectiveEnabled && $globalTables && $userTables,
+                'cards'  => false,
+                'tables' => false,
             ],
         ];
     }

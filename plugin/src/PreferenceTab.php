@@ -87,7 +87,7 @@ final class PreferenceTab extends CommonGLPI
         echo '<div class="card m-2" id="aurora-preference-tab">';
         echo '<form method="post" action="' . $esc($action) . '">';
         echo '<div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">';
-        echo '<h3 class="card-title mb-0">Aurora Themes &mdash; Aesthetic List Sorting</h3>';
+        echo '<h3 class="card-title mb-0">Aurora Themes &mdash; Navigation Menu Sorting</h3>';
         if (Session::haveRight('config', UPDATE)) {
             echo '<a class="btn btn-sm btn-outline-secondary" href="' . $esc($globalConfigUrl) . '">Global plugin settings</a>';
         }
@@ -95,14 +95,14 @@ final class PreferenceTab extends CommonGLPI
         echo '<div class="card-body">';
 
         echo '<p class="text-secondary mb-3">';
-        echo 'Purely visual client-side ordering for GLPI navigation menus, card grids, and non-form list tables. ';
-        echo 'Disabled by default; never modifies GLPI forms, pagination, or server data.';
+        echo 'Purely visual client-side ordering strictly for GLPI navigation menus and submenus. ';
+        echo 'Disabled by default; never alters GLPI data lists (Tickets, Computers, Assets, search tables), forms, or server data.';
         echo '</p>';
 
         if (!$globalEnabled) {
             echo '<div class="alert alert-warning mb-3" role="note">';
             echo '<div>';
-            echo '<strong>Disabled in global configuration:</strong> Aesthetic list sorting is currently turned off by the administrator ';
+            echo '<strong>Disabled in global configuration:</strong> Aesthetic menu sorting is currently turned off by the administrator ';
             echo '(<em>Setup &rarr; Plugins &rarr; Aurora Themes</em>). You can still save your personal preference below; it will take effect once enabled globally.';
             echo '</div>';
             echo '</div>';
@@ -114,14 +114,14 @@ final class PreferenceTab extends CommonGLPI
         echo '<label class="form-check form-switch">';
         echo '<input class="form-check-input" type="checkbox" id="aurora-user-sort-enabled" name="enabled" value="1"'
             . ($userPref['enabled'] ? ' checked' : '') . $disabledAttr . '>';
-        echo '<span class="form-check-label fw-semibold">Enable aesthetic list sorting for this user</span>';
+        echo '<span class="form-check-label fw-semibold">Enable aesthetic navigation menu sorting for this user</span>';
         echo '</label>';
-        echo '<div class="form-hint">Off by default. Turn this on to enable visual sorting and show the quick sort selector in the Aurora Themes entry of the user menu.</div>';
+        echo '<div class="form-hint">Off by default. Turn this on to sort navigation menus and show the quick order selector in the Aurora Themes entry of the user menu.</div>';
         echo '</div>';
 
         echo '<div class="row g-3 mb-3">';
         echo '<div class="col-md-6">';
-        echo '<label class="form-label" for="aurora-user-sort-mode">List sorting mode</label>';
+        echo '<label class="form-label" for="aurora-user-sort-mode">Navigation menu order</label>';
         echo '<select class="form-select" id="aurora-user-sort-mode" name="mode"' . $disabledAttr . '>';
         echo '<option value=""' . ($userPref['mode'] === '' ? ' selected' : '') . '>'
             . $esc('Use global default (' . $globalDefaultLabel . ')')
@@ -134,42 +134,7 @@ final class PreferenceTab extends CommonGLPI
         echo '</div>';
         echo '</div>';
 
-        $scopes = [
-            [
-                'name'    => 'menus',
-                'label'   => 'Navigation menus & submenus (horizontal & sidebar)',
-                'checked' => $userPref['menus'],
-                'allowed' => $config['list_sort_menus'],
-            ],
-            [
-                'name'    => 'cards',
-                'label'   => 'Helpdesk & dashboard card grids',
-                'checked' => $userPref['cards'],
-                'allowed' => $config['list_sort_cards'],
-            ],
-            [
-                'name'    => 'tables',
-                'label'   => 'List tables (non-form rows)',
-                'checked' => $userPref['tables'],
-                'allowed' => $config['list_sort_tables'],
-            ],
-        ];
-
-        echo '<div class="mb-3">';
-        echo '<div class="form-label">Apply visual sorting to</div>';
-        echo '<div class="d-flex flex-column gap-2">';
-        foreach ($scopes as $scope) {
-            $badge = $scope['allowed']
-                ? ''
-                : ' <span class="badge bg-secondary-lt ms-1">disabled globally</span>';
-            echo '<label class="form-check form-switch mb-0">';
-            echo '<input class="form-check-input" type="checkbox" name="' . $esc($scope['name']) . '" value="1"'
-                . ($scope['checked'] ? ' checked' : '') . $disabledAttr . '>';
-            echo '<span class="form-check-label">' . $esc($scope['label']) . $badge . '</span>';
-            echo '</label>';
-        }
-        echo '</div>';
-        echo '</div>';
+        echo '<div class="form-hint mb-3">Applies strictly to GLPI topbar, sidebar, and dropdown navigation menus; Tickets, Computers, Assets, and search tables are never altered.</div>';
 
         echo Html::hidden('users_id', ['value' => $userId]);
 

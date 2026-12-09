@@ -1,9 +1,10 @@
 /*
- * Aurora Themes for GLPI 11 & 12 — Purely Aesthetic Client-Side List Sorting
+ * Aurora Themes for GLPI 11 & 12 — Purely Aesthetic Client-Side Menu Sorting
  *
- * Non-destructive visual ordering for GLPI navigation menus, card grids, and non-form
- * list tables. Uses CSS `order` for flex/grid containers (zero DOM mutations) and
- * reversible `appendChild` with saved original indices for flat, non-form tables.
+ * Non-destructive visual ordering strictly for GLPI navigation menus and submenus
+ * (horizontal topbar, sidebar, and multi-column dropdown submenus).
+ * Never sorts or touches GLPI data tables (Tickets, Computers, Assets, search
+ * results), card grids, dashboards, forms, or pagination.
  *
  * Usage frequency & recency are stored strictly locally in the browser's localStorage
  * (capped at 250 keys) and never sent to any server.
@@ -16,7 +17,6 @@
   const STORAGE_SORT_KEY = 'aurora_themes_list_sort';
   const STORAGE_USAGE_KEY = 'aurora_themes_usage_v1';
   const MAX_USAGE_ENTRIES = 250;
-  const MAX_TABLE_ROWS = 500;
 
   const VALID_MODES = ['default', 'alpha_asc', 'alpha_desc', 'most_used', 'recently_used'];
 
@@ -247,7 +247,7 @@
     mode: 'default',
     defaultMode: 'default',
     ajaxUrl: '',
-    scopes: { menus: true, cards: true, tables: true }
+    scopes: { menus: true }
   };
   let isApplying = false;
   let scheduledTimer = null;
@@ -266,7 +266,7 @@
     serverConfig.hasServerMeta = true;
     serverConfig.enabled = false;
     serverConfig.mode = 'default';
-    serverConfig.scopes = { menus: false, cards: false, tables: false };
+    serverConfig.scopes = { menus: false };
     try {
       const parsed = JSON.parse(meta.getAttribute('content') || '');
       if (parsed && typeof parsed === 'object') {
@@ -282,9 +282,7 @@
         }
         if (parsed.scopes && typeof parsed.scopes === 'object') {
           serverConfig.scopes = {
-            menus: serverConfig.enabled && parsed.scopes.menus === true,
-            cards: serverConfig.enabled && parsed.scopes.cards === true,
-            tables: serverConfig.enabled && parsed.scopes.tables === true
+            menus: serverConfig.enabled && parsed.scopes.menus === true
           };
         }
       }
@@ -565,109 +563,6 @@
     });
   }
 
-  /**
-   * Strict guard ensuring we NEVER sort GLPI form layout tables, merged tables,
-   * modal tables, or Aurora's own admin config tables.
-   */
-  function isSafeListTable(table) {
-    if (!(table instanceof HTMLTableElement)) {
-      return false;
-    }
-    if (
-      table.hasAttribute('data-aurora-sort-ignore')
-      || table.closest('#aurora-config-root, #aurora-entity-tab, #aurora-profile-tab, #aurora-preference-tab, .modal, .aurora-switcher')
-    ) {
-      return false;
-    }
-
-    const tbody = table.tBodies && table.tBodies.length === 1 ? table.tBodies[0] : null;
-    if (!tbody || tbody.rows.length < 2 || tbody.rows.length > MAX_TABLE_ROWS) {
-      return false;
-    }
-
-    // Skip tables with editable form inputs (other than GLPI mass-action checkboxes).
-    const formInputs = tbody.querySelectorAll('input:not([type="checkbox"]):not([type="hidden"]), select, textarea');
-    if (formInputs.length > 0) {
-      return false;
-    }
-
-    // Skip grouped/merged rows that rely on rowspan or colspan layout.
-    for (let i = 0; i < tbody.rows.length; i++) {
-      const cells = tbody.rows[i].cells;
-      for (let j = 0; j < cells.length; j++) {
-        if (cells[j].rowSpan > 1 || cells[j].colSpan > 1) {
-          return false;
-        }
-      }
-    }
-
-    return true;
-  }
-
-  function extractRowLabel(row) {
-    // Prefer the primary linked text (e.g. ticket title / item name) when present, skipping bare #IDs.
-    const links = row.querySelectorAll('a');
-    for (let i = 0; i < links.length; i++) {
-      const txt = (links[i].textContent || '').replace(/\s+/g, ' ').trim();
-      if (txt && !/^#?\d+$/.test(txt)) {
-        return txt;
-      }
-    }
-    // Otherwise pick the first non-checkbox cell with meaningful text (preferring title column over numeric ID).
-    let fallback = '';
-    for (let i = 0; i < row.cells.length; i++) {
-      const txt = (row.cells[i].textContent || '').replace(/\s+/g, ' ').trim();
-      if (!txt) {
-        continue;
-      }
-      if (!fallback) {
-        fallback = txt;
-      }
-      if (!/^#?\d+$/.test(txt)) {
-        return txt;
-      }
-    }
-    return fallback;
-  }
-
-  function sortSafeTable(table, mode, usageMap) {
-    if (!isSafeListTable(table)) {
-      return;
-    }
-    const tbody = table.tBodies[0];
-    const rows = Array.prototype.slice.call(tbody.rows);
-    const items = rows.map(function (row, idx) {
-      if (!row.hasAttribute('data-aurora-orig-idx')) {
-        row.setAttribute('data-aurora-orig-idx', String(idx));
-      }
-      const origIndex = parseInt(row.getAttribute('data-aurora-orig-idx') || String(idx), 10);
-      const label = extractRowLabel(row);
-      const href = extractItemHref(row);
-      return {
-        el: row,
-        key: normalizeUsageKey(href, label),
-        label: label,
-        origIndex: origIndex
-      };
-    });
-
-    const ordered = computeOrder(items, mode, usageMap);
-    // Avoid touching DOM if already in target order.
-    let changed = false;
-    for (let i = 0; i < ordered.length; i++) {
-      if (tbody.rows[i] !== ordered[i].el) {
-        changed = true;
-        break;
-      }
-    }
-    if (!changed) {
-      return;
-    }
-    ordered.forEach(function (item) {
-      tbody.appendChild(item.el);
-    });
-  }
-
   function applyAll() {
     if (isApplying || !serverConfig.enabled) {
       return;
@@ -676,7 +571,8 @@
     try {
       const usageMap = loadUsageMap();
 
-      // 1. Navigation menus & submenus (horizontal topbar + vertical sidebar)
+      // Strictly sort GLPI navigation menus & submenus only (horizontal topbar + vertical sidebar).
+      // Data lists (Tickets, Computers, Assets), dashboards, and forms are never touched.
       if (serverConfig.scopes.menus) {
         // 1a. GLPI 11/12 main navigation (ul.navbar-nav[id^="menu_"]) & sidebar nav lists
         document.querySelectorAll('ul.navbar-nav[id^="menu_"], aside.navbar .navbar-nav, .navbar-vertical .navbar-nav').forEach(function (nav) {
@@ -714,26 +610,6 @@
             return c.matches('a.nav-link');
           });
           sortFlexContainer(aside, links, currentMode, usageMap);
-        });
-      }
-
-      // 2. Helpdesk / service catalog & non-GridStack card grids (pure CSS `order`)
-      if (serverConfig.scopes.cards) {
-        document.querySelectorAll('.service-catalog .row, .aurora-sortable-cards, .dashboard > .grid').forEach(function (grid) {
-          if (grid.closest('.grid-stack') || grid.classList.contains('grid-stack')) {
-            return;
-          }
-          const cards = Array.prototype.slice.call(grid.children).filter(function (c) {
-            return c.matches('.card, [class*="col-"]') && !c.hasAttribute('data-aurora-sort-ignore');
-          });
-          sortFlexContainer(grid, cards, currentMode, usageMap);
-        });
-      }
-
-      // 3. Flat, non-form list tables (reversible DOM row reordering)
-      if (serverConfig.scopes.tables) {
-        document.querySelectorAll('table.search-results, table.table').forEach(function (table) {
-          sortSafeTable(table, currentMode, usageMap);
         });
       }
     } finally {
@@ -788,14 +664,14 @@
       return;
     }
 
-    // Track local clicks on GLPI navigation items, catalog cards, and list links.
+    // Track local clicks strictly on GLPI navigation menu items.
     document.addEventListener('click', function (ev) {
       const target = ev.target;
       if (!(target instanceof Element) || target.closest('.aurora-switcher')) {
         return;
       }
       const interactive = target.closest(
-        'ul[id^="menu_"] a.dropdown-item, ul[id^="menu_"] a.nav-link, aside.navbar a.nav-link, .navbar-vertical a.dropdown-item, .service-catalog a, table.search-results tbody a, table.table tbody a, .aurora-interactive-card'
+        'ul[id^="menu_"] a.dropdown-item, ul[id^="menu_"] a.nav-link, aside.navbar a.nav-link, aside.navbar a.dropdown-item, .navbar-vertical a.nav-link, .navbar-vertical a.dropdown-item'
       );
       if (!interactive) {
         return;

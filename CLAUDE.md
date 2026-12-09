@@ -89,3 +89,5 @@ Every change is checked by running it; report the actual output.
   `public/aurora-config.js` must use event delegation on `document`.
 - GLPI 11/12 `ThemeManager` parses `/* theme-name: ... */` and `$is-dark: true;` from
   `.scss` files in `GLPI_THEMES_DIR`.
+- `glpi_users.palette` is `CHAR(20)` in both GLPI 11 and GLPI 12: every palette ID
+  (filename without `.scss`) MUST be 20 characters or fewer, enforced by unit tests.

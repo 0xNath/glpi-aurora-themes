@@ -95,6 +95,14 @@ final class ThemeInstaller
             $installed[] = PaletteRegistry::COMPANY_PALETTE_ID;
         }
 
+        // Remove legacy >20-char SCSS filenames if present from an older install.
+        foreach (array_keys(PaletteRegistry::LEGACY_ID_MAP) as $legacyId) {
+            $legacyPath = $this->targetDir . '/' . basename($legacyId . '.scss');
+            if (is_file($legacyPath)) {
+                @unlink($legacyPath);
+            }
+        }
+
         return [
             'installed' => $installed,
             'errors'    => $errors,
@@ -149,6 +157,13 @@ final class ThemeInstaller
                 $removed[] = $palette['id'];
             } else {
                 $errors[] = "Failed to remove palette file: {$dst}";
+            }
+        }
+
+        foreach (array_keys(PaletteRegistry::LEGACY_ID_MAP) as $legacyId) {
+            $legacyPath = $this->targetDir . '/' . basename($legacyId . '.scss');
+            if (is_file($legacyPath)) {
+                @unlink($legacyPath);
             }
         }
 

@@ -48,7 +48,7 @@ if (!is_array($data) || !array_key_exists('palette', $data) || !is_string($data[
     return;
 }
 
-$palette = trim($data['palette']);
+$palette = PaletteRegistry::normalizeLegacyId($data['palette']);
 if (!PaletteRegistry::isValid($palette, true)) {
     http_response_code(400);
     echo json_encode(['ok' => false, 'error' => 'Unknown palette']);

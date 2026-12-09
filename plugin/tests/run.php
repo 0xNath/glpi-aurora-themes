@@ -50,6 +50,14 @@ assertSame(5, count($staticPalettes), 'Registry must expose 5 static curated pal
 assertSame(6, count($allPalettes), 'Registry must expose 6 total palettes including aurora-company');
 assertTrue(isset($allPalettes['aurora-company']), 'aurora-company must be registered');
 
+// GLPI 11 & 12 schema invariant: glpi_users.palette is CHAR(20)
+foreach ($allPalettes as $id => $_meta) {
+    assertTrue(
+        strlen($id) <= 20,
+        "Palette ID '{$id}' (" . strlen($id) . ' chars) must fit in glpi_users.palette CHAR(20)'
+    );
+}
+
 $palettesDir = dirname(__DIR__) . '/palettes';
 $runtimeCss = file_get_contents(dirname(__DIR__) . '/public/aurora-palettes.css');
 assertTrue(is_string($runtimeCss) && $runtimeCss !== '', 'Runtime aurora-palettes.css must be readable');
@@ -112,7 +120,7 @@ $sampleConfig = [
     'global_default_palette' => 'aurora-nord',
     'profile_rules'          => [
         1 => [
-            'palette'            => 'aurora-catppuccin-latte',
+            'palette'            => 'aurora-latte',
             'use_company_colors' => true,
             'primary'            => '',
             'secondary'          => '',
@@ -133,7 +141,7 @@ $sampleConfig = [
 // 3a. Profile #1 without user override -> Latte tinted with company colors
 $resProfile1 = ThemeResolver::resolve('', 1, $sampleConfig);
 assertSame('profile', $resProfile1['source'], 'No user override should resolve from profile');
-assertSame('aurora-catppuccin-latte', $resProfile1['palette'], 'Profile #1 should get Catppuccin Latte');
+assertSame('aurora-latte', $resProfile1['palette'], 'Profile #1 should get Catppuccin Latte');
 assertSame(false, $resProfile1['dark'], 'Catppuccin Latte is light');
 assertSame('#0f62fe', $resProfile1['css_vars']['--tblr-primary'] ?? '', 'Company primary should tint profile #1');
 assertSame('#0b192c', $resProfile1['css_vars']['--glpi-mainmenu-bg'] ?? '', 'Company sidebar should tint profile #1');
@@ -193,7 +201,7 @@ $validPost = [
     'global_default_palette' => 'aurora-company',
     'profiles'               => [
         '1' => [
-            'palette'               => 'aurora-catppuccin-latte',
+            'palette'               => 'aurora-latte',
             'use_company_colors'    => '1',
             'custom_colors_enabled' => '',
             'primary'               => '#ff0000', // ignored because custom_colors_enabled is unchecked
@@ -243,12 +251,14 @@ assertTrue(count($formBad['errors']) >= 5, 'Malformed config submission must col
 $tmpDir = sys_get_temp_dir() . '/aurora-themes-test-' . bin2hex(random_bytes(6));
 mkdir($tmpDir, 0755, true);
 file_put_contents($tmpDir . '/custom-company.scss', ':root[data-glpi-theme="custom-company"] {}');
+file_put_contents($tmpDir . '/aurora-catppuccin-mocha.scss', '/* legacy */');
 
 $installer = new ThemeInstaller($palettesDir, $tmpDir);
 $installResult = $installer->install($sampleConfig);
 assertSame(6, count($installResult['installed']), 'Installer must install 5 static + 1 company SCSS files');
 assertSame([], $installResult['errors'], 'Installer must report zero errors on writable dir');
-assertTrue(is_file($tmpDir . '/aurora-catppuccin-mocha.scss'), 'Installed static SCSS file must exist');
+assertTrue(is_file($tmpDir . '/aurora-mocha.scss'), 'Installed static SCSS file must exist');
+assertTrue(!is_file($tmpDir . '/aurora-catppuccin-mocha.scss'), 'Installer must clean up legacy >20-char SCSS files');
 assertTrue(is_file($tmpDir . '/aurora-company.scss'), 'Generated aurora-company.scss must exist');
 assertTrue(
     str_contains((string) file_get_contents($tmpDir . '/aurora-company.scss'), '#0f62fe'),
@@ -324,7 +334,9 @@ assertSame('#16a34a', $resSubEntity['css_vars']['--tblr-primary'] ?? '', 'Entity
 // 8b. Profile #1 (Latte + use_company_colors) inside Subsidiary B gets Subsidiary B's green brand tint!
 $resProfileInEntity = ThemeResolver::resolve('', 1, $multiEntityConfig, [12, 5, 0]);
 assertSame('profile', $resProfileInEntity['source'], 'Profile rule takes precedence over entity palette');
-assertSame('aurora-catppuccin-latte', $resProfileInEntity['palette'], 'Profile #1 keeps Catppuccin Latte');
+assertSame('aurora-latte', $resProfileInEntity['palette'], 'Profile #1 keeps Catppuccin Latte');
+assertSame('aurora-mocha', PaletteRegistry::normalizeLegacyId('aurora-catppuccin-mocha'), 'Legacy mocha ID must migrate transparently');
+assertSame('aurora-latte', PaletteRegistry::normalizeLegacyId('aurora-catppuccin-latte'), 'Legacy latte ID must migrate transparently');
 assertSame('#16a34a', $resProfileInEntity['css_vars']['--tblr-primary'] ?? '', 'use_company_colors tints profile with active entity brand primary');
 assertSame('#052e16', $resProfileInEntity['css_vars']['--glpi-mainmenu-bg'] ?? '', 'use_company_colors tints profile with active entity sidebar');
 

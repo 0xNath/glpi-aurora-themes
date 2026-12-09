@@ -710,5 +710,17 @@ assertTrue(
     'aurora-design.css must fix Select2 remove button, dark accordion chevron, and fileupload dropzone'
 );
 
+// 14. Quick-switcher placement inside GLPI's user dropdown menu (never clipped in topbar btn-group)
+$switcherJs = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-switcher.js');
+$switcherCss = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-switcher.css');
+assertTrue(
+    str_contains($switcherJs, 'user-menu-dropdown') && str_contains($switcherJs, 'aurora-switcher--user-menu'),
+    'aurora-switcher.js must mount natively inside GLPI user-menu-dropdown'
+);
+assertTrue(
+    str_contains($switcherCss, '.aurora-switcher--user-menu') && str_contains($switcherCss, '.aurora-switcher__trigger--menu'),
+    'aurora-switcher.css must style the user-menu dropdown item and left-opening flyout panel'
+);
+
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

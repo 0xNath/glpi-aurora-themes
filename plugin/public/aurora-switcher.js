@@ -187,6 +187,35 @@
     return svg;
   }
 
+  function buildChevronLeftIcon() {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('width', '14');
+    svg.setAttribute('height', '14');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'aurora-switcher__chevron');
+
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', 'M15 6l-6 6l6 6');
+    svg.appendChild(path);
+
+    return svg;
+  }
+
+  function findUserMenuDropdown() {
+    return (
+      document.querySelector('[data-testid="user-menu-dropdown"]') ||
+      document.querySelector('.user-menu > .nav-item.dropdown > .dropdown-menu') ||
+      document.querySelector('.user-menu > .dropdown > .dropdown-menu')
+    );
+  }
+
   function mountSwitcher() {
     if (document.querySelector('.aurora-switcher')) {
       return;
@@ -269,20 +298,29 @@
       }
     };
 
+    const userMenuDropdown = findUserMenuDropdown();
+
     const container = document.createElement('div');
-    container.className = 'aurora-switcher';
+    container.className = userMenuDropdown
+      ? 'aurora-switcher aurora-switcher--user-menu'
+      : 'aurora-switcher';
 
     const trigger = document.createElement('button');
     trigger.type = 'button';
-    trigger.className = 'aurora-switcher__trigger';
+    trigger.className = userMenuDropdown
+      ? 'dropdown-item aurora-switcher__trigger aurora-switcher__trigger--menu'
+      : 'aurora-switcher__trigger';
     trigger.setAttribute('aria-haspopup', 'true');
     trigger.setAttribute('aria-expanded', 'false');
     trigger.setAttribute('title', 'Aurora Themes');
     trigger.appendChild(buildPaletteIcon());
 
     const triggerLabel = document.createElement('span');
-    triggerLabel.textContent = 'Themes';
+    triggerLabel.textContent = userMenuDropdown ? 'Aurora Themes' : 'Themes';
     trigger.appendChild(triggerLabel);
+    if (userMenuDropdown) {
+      trigger.appendChild(buildChevronLeftIcon());
+    }
 
     const panel = document.createElement('div');
     panel.className = 'aurora-switcher__panel';
@@ -483,8 +521,32 @@
     container.appendChild(trigger);
     container.appendChild(panel);
 
+    if (userMenuDropdown) {
+      // Place natively inside GLPI's user dropdown menu right after the language switcher
+      // (or right before "My settings" if the language row is absent).
+      const langIcon = userMenuDropdown.querySelector('.ti-language');
+      const langItem = langIcon ? langIcon.closest('.dropdown-item') : null;
+      const prefLink = userMenuDropdown.querySelector('a[href*="preference.php"]');
+
+      if (langItem && langItem.parentNode === userMenuDropdown) {
+        userMenuDropdown.insertBefore(container, langItem.nextSibling);
+      } else if (prefLink && prefLink.parentNode === userMenuDropdown) {
+        userMenuDropdown.insertBefore(container, prefLink);
+      } else {
+        userMenuDropdown.appendChild(container);
+      }
+
+      const outerDropdown = userMenuDropdown.closest('.dropdown');
+      if (outerDropdown) {
+        outerDropdown.addEventListener('hide.bs.dropdown', function () {
+          setOpen(false);
+        });
+      }
+      return;
+    }
+
     const topbarSlot =
-      document.querySelector('header.navbar .navbar-nav.flex-row') ||
+      document.querySelector('header.navbar .navbar-nav.flex-row:not(.user-menu)') ||
       document.querySelector('header.navbar .ms-auto') ||
       document.querySelector('.topbar .navbar-nav');
 

@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-09
+
 ### Added
 - **Per-user custom theme builder in User Preferences** (**My Settings > Aurora Themes** and
   **Administration > Users > Aurora Themes**, closing #15): let each user enable a personal

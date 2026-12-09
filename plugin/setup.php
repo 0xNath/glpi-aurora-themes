@@ -22,7 +22,7 @@ use GlpiPlugin\Aurorathemes\ProfileTab;
 use GlpiPlugin\Aurorathemes\Settings;
 use GlpiPlugin\Aurorathemes\ThemeResolver;
 
-define('PLUGIN_AURORATHEMES_VERSION', '1.3.3');
+define('PLUGIN_AURORATHEMES_VERSION', '1.4.0');
 define('PLUGIN_AURORATHEMES_MIN_GLPI', '11.0.0');
 define('PLUGIN_AURORATHEMES_MAX_GLPI', '12.0.99');
 

@@ -37,8 +37,14 @@ no external daemon, no custom authentication mechanism, and no custom database t
      (`fc00::/7`), and IPv4-mapped loopback (`::ffff:127.0.0.1`). If any resolved IP is
      non-public, the entire request is blocked.
    - **Redirect re-validation & IP pinning**: redirects are followed manually (max 3 hops)
-     with full URL + DNS re-validation at each hop. When cURL is available, the validated
-     IP is pinned with `CURLOPT_RESOLVE` to prevent DNS rebinding between check and connect.
+     with full URL + DNS re-validation at each hop. When cURL is available on direct
+     connections, the validated IP is pinned with `CURLOPT_RESOLVE` to prevent DNS rebinding
+     between check and connect. When GLPI's HTTP proxy is configured (`$CFG_GLPI['proxy_name']`,
+     `proxy_port`, `proxy_user`, `proxy_passwd` via `GLPIKey::decrypt()`, and
+     `proxy_exclusions`), traffic routes through that admin-configured proxy while still
+     enforcing all scheme, port, credential, local-hostname, IP-literal, and locally
+     resolved public-IP SSRF checks (only tolerating empty local DNS on isolated hosts so the
+     proxy can resolve external domains).
    - **Resource caps**: connect timeout 4 s, total timeout 8 s, max 512 KiB HTML, max 256 KiB
      per stylesheet (max 2 stylesheets), max 64 KiB same-origin manifest.
 

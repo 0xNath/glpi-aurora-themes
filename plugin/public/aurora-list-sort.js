@@ -298,7 +298,7 @@
     if (!serverConfig.hasServerMeta || !serverConfig.enabled || !serverConfig.ajaxUrl) {
       return;
     }
-    const headers = { 'Content-Type': 'application/json' };
+    const headers = { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
     const csrf = readCsrfToken();
     if (csrf) {
       headers['X-Glpi-Csrf-Token'] = csrf;

@@ -7,6 +7,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **Form & AJAX POST URLs on out-of-tree marketplace directories (`Settings::pluginWebDir()`)**:
+  removed `Plugin::getWebDir('aurorathemes', false)` and always resolve the plugin web path as
+  `$CFG_GLPI['root_doc'] . '/plugins/aurorathemes'`, which GLPI 11 and 12's router dispatches
+  across all `GLPI_PLUGINS_DIRECTORIES` (including `/var/lib/GLPI/marketplace` outside
+  `GLPI_ROOT`) and subdirectory installations. Also send `X-Requested-With: XMLHttpRequest`
+  alongside `X-Glpi-Csrf-Token` on all plugin AJAX POST requests (`aurora-config.js`,
+  `aurora-switcher.js`, `aurora-list-sort.js`).
+- **GLPI HTTP proxy support in `WebsiteColorExtractor`**: honor `$CFG_GLPI['proxy_name']`,
+  `proxy_port` (default `8080`), `proxy_user`, `proxy_passwd` (decrypted via `GLPIKey`), and
+  `proxy_exclusions` for both cURL and PHP stream transports while preserving all SSRF target
+  protections.
+
 ## [1.3.1] - 2026-12-09
 
 ### Fixed

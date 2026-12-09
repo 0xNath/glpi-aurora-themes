@@ -224,7 +224,7 @@
       status.className = 'small mt-2 text-secondary aurora-extract-status';
     }
 
-    const headers = { 'Content-Type': 'application/json' };
+    const headers = { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
     const csrf = readCsrfToken(box);
     if (csrf) {
       headers['X-Glpi-Csrf-Token'] = csrf;

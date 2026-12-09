@@ -1411,5 +1411,32 @@ assertTrue(
     'aurora-config.js must support loading base colors and live preview updates in PreferenceTab'
 );
 
+// 20. Collapsed sidebar icon centering & theme-aware subtle surface tokens (Issue #14)
+assertTrue(
+    str_contains($designCss, 'body.navbar-collapsed .sidebar > .container-fluid')
+    && str_contains($designCss, 'align-items: center;')
+    && str_contains($designCss, 'body.navbar-collapsed .sidebar #navbar-menu')
+    && str_contains($designCss, 'justify-content: center;'),
+    'aurora-design.css must center collapsed vertical sidebar icons while keeping #navbar-menu full-width'
+);
+foreach ([
+    '--tblr-warning-bg-subtle: color-mix(',
+    '--bs-warning-bg-subtle: var(--tblr-warning-bg-subtle);',
+    '--tblr-primary-bg-subtle: color-mix(',
+    '--tblr-success-bg-subtle: color-mix(',
+    '--tblr-info-bg-subtle: color-mix(',
+    '--tblr-danger-bg-subtle: color-mix(',
+    ':is(.bg-primary-subtle, .bg-secondary-subtle, .bg-success-subtle, .bg-info-subtle, .bg-warning-subtle, .bg-danger-subtle)',
+] as $subtleToken) {
+    assertTrue(
+        str_contains($designCss, $subtleToken),
+        "aurora-design.css must override subtle token/class {$subtleToken}"
+    );
+}
+assertTrue(
+    !str_contains($designCssNoComments, '#fdeccc'),
+    'aurora-design.css must compute subtle warning backgrounds from the active palette, never hardcode #fdeccc'
+);
+
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

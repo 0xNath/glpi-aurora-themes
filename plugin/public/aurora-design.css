@@ -19,6 +19,32 @@
   --bs-border-radius-lg: 0.75rem;
   --tblr-card-border-radius: 0.75rem;
   --bs-card-border-radius: 0.75rem;
+
+  /* Theme-aware Bootstrap/Tabler subtle surfaces (avoid hardcoded light tints like #fdeccc). */
+  --tblr-primary-bg-subtle: color-mix(in srgb, var(--tblr-primary) 14%, var(--tblr-bg-surface));
+  --bs-primary-bg-subtle: var(--tblr-primary-bg-subtle);
+  --tblr-primary-border-subtle: color-mix(in srgb, var(--tblr-primary) 32%, var(--tblr-border-color));
+  --bs-primary-border-subtle: var(--tblr-primary-border-subtle);
+  --tblr-secondary-bg-subtle: color-mix(in srgb, var(--tblr-secondary) 14%, var(--tblr-bg-surface));
+  --bs-secondary-bg-subtle: var(--tblr-secondary-bg-subtle);
+  --tblr-secondary-border-subtle: color-mix(in srgb, var(--tblr-secondary) 32%, var(--tblr-border-color));
+  --bs-secondary-border-subtle: var(--tblr-secondary-border-subtle);
+  --tblr-success-bg-subtle: color-mix(in srgb, var(--tblr-success) 14%, var(--tblr-bg-surface));
+  --bs-success-bg-subtle: var(--tblr-success-bg-subtle);
+  --tblr-success-border-subtle: color-mix(in srgb, var(--tblr-success) 32%, var(--tblr-border-color));
+  --bs-success-border-subtle: var(--tblr-success-border-subtle);
+  --tblr-info-bg-subtle: color-mix(in srgb, var(--tblr-info) 14%, var(--tblr-bg-surface));
+  --bs-info-bg-subtle: var(--tblr-info-bg-subtle);
+  --tblr-info-border-subtle: color-mix(in srgb, var(--tblr-info) 32%, var(--tblr-border-color));
+  --bs-info-border-subtle: var(--tblr-info-border-subtle);
+  --tblr-warning-bg-subtle: color-mix(in srgb, var(--tblr-warning) 14%, var(--tblr-bg-surface));
+  --bs-warning-bg-subtle: var(--tblr-warning-bg-subtle);
+  --tblr-warning-border-subtle: color-mix(in srgb, var(--tblr-warning) 32%, var(--tblr-border-color));
+  --bs-warning-border-subtle: var(--tblr-warning-border-subtle);
+  --tblr-danger-bg-subtle: color-mix(in srgb, var(--tblr-danger) 14%, var(--tblr-bg-surface));
+  --bs-danger-bg-subtle: var(--tblr-danger-bg-subtle);
+  --tblr-danger-border-subtle: color-mix(in srgb, var(--tblr-danger) 32%, var(--tblr-border-color));
+  --bs-danger-border-subtle: var(--tblr-danger-border-subtle);
 }
 
 /* ==========================================================================
@@ -164,6 +190,28 @@
 :root[data-glpi-theme^="aurora-"] .navbar-vertical .dropdown-item.active {
   background-color: var(--tblr-dropdown-link-hover-bg);
   color: var(--tblr-dropdown-link-hover-color);
+}
+
+/* Collapsed vertical sidebar (70px wide): center menu icons cleanly instead of
+   inheriting align-items: stretch + horizontal margins/icon right-margins, while
+   keeping #navbar-menu full-width so hover flyout menus stay anchored at the edge. */
+:root[data-glpi-theme^="aurora-"] body.navbar-collapsed .sidebar > .container-fluid {
+  align-items: center;
+}
+
+:root[data-glpi-theme^="aurora-"] body.navbar-collapsed .sidebar #navbar-menu {
+  width: 100%;
+}
+
+:root[data-glpi-theme^="aurora-"] body.navbar-collapsed .sidebar #navbar-menu .nav-item .nav-link {
+  margin-inline: 0;
+  padding-inline: 0 !important;
+  justify-content: center;
+  width: 100%;
+}
+
+:root[data-glpi-theme^="aurora-"] body.navbar-collapsed .sidebar #navbar-menu .nav-item .nav-link > i {
+  margin-inline: 0;
 }
 
 /* Expanded sidebar: GLPI styles its menu with `.sidebar #navbar-menu …` (ID
@@ -645,6 +693,49 @@
 
   /* Input icon addons (dropdown search fields) used Tabler's gray-400: invisible. */
   --tblr-icon-color: var(--tblr-muted);
+
+  /* Theme-aware subtle backgrounds & text emphasis on dark surfaces (e.g. .bg-warning-subtle
+     in /front/marketplace.php updatable plugin cards and KB notes). */
+  --tblr-primary-bg-subtle: color-mix(in srgb, var(--tblr-primary) 18%, var(--tblr-bg-surface));
+  --bs-primary-bg-subtle: var(--tblr-primary-bg-subtle);
+  --tblr-primary-border-subtle: color-mix(in srgb, var(--tblr-primary) 38%, var(--tblr-border-color));
+  --bs-primary-border-subtle: var(--tblr-primary-border-subtle);
+  --tblr-primary-text-emphasis: var(--tblr-primary);
+  --bs-primary-text-emphasis: var(--tblr-primary-text-emphasis);
+  --tblr-secondary-bg-subtle: color-mix(in srgb, var(--tblr-secondary) 16%, var(--tblr-bg-surface));
+  --bs-secondary-bg-subtle: var(--tblr-secondary-bg-subtle);
+  --tblr-secondary-border-subtle: color-mix(in srgb, var(--tblr-secondary) 36%, var(--tblr-border-color));
+  --bs-secondary-border-subtle: var(--tblr-secondary-border-subtle);
+  --tblr-secondary-text-emphasis: var(--tblr-secondary);
+  --bs-secondary-text-emphasis: var(--tblr-secondary-text-emphasis);
+  --tblr-success-bg-subtle: color-mix(in srgb, var(--tblr-success) 18%, var(--tblr-bg-surface));
+  --bs-success-bg-subtle: var(--tblr-success-bg-subtle);
+  --tblr-success-border-subtle: color-mix(in srgb, var(--tblr-success) 38%, var(--tblr-border-color));
+  --bs-success-border-subtle: var(--tblr-success-border-subtle);
+  --tblr-success-text-emphasis: var(--tblr-success);
+  --bs-success-text-emphasis: var(--tblr-success-text-emphasis);
+  --tblr-info-bg-subtle: color-mix(in srgb, var(--tblr-info) 18%, var(--tblr-bg-surface));
+  --bs-info-bg-subtle: var(--tblr-info-bg-subtle);
+  --tblr-info-border-subtle: color-mix(in srgb, var(--tblr-info) 38%, var(--tblr-border-color));
+  --bs-info-border-subtle: var(--tblr-info-border-subtle);
+  --tblr-info-text-emphasis: var(--tblr-info);
+  --bs-info-text-emphasis: var(--tblr-info-text-emphasis);
+  --tblr-warning-bg-subtle: color-mix(in srgb, var(--tblr-warning) 18%, var(--tblr-bg-surface));
+  --bs-warning-bg-subtle: var(--tblr-warning-bg-subtle);
+  --tblr-warning-border-subtle: color-mix(in srgb, var(--tblr-warning) 38%, var(--tblr-border-color));
+  --bs-warning-border-subtle: var(--tblr-warning-border-subtle);
+  --tblr-warning-text-emphasis: var(--tblr-warning);
+  --bs-warning-text-emphasis: var(--tblr-warning-text-emphasis);
+  --tblr-danger-bg-subtle: color-mix(in srgb, var(--tblr-danger) 18%, var(--tblr-bg-surface));
+  --bs-danger-bg-subtle: var(--tblr-danger-bg-subtle);
+  --tblr-danger-border-subtle: color-mix(in srgb, var(--tblr-danger) 38%, var(--tblr-border-color));
+  --bs-danger-border-subtle: var(--tblr-danger-border-subtle);
+  --tblr-danger-text-emphasis: var(--tblr-danger);
+  --bs-danger-text-emphasis: var(--tblr-danger-text-emphasis);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] :is(.bg-primary-subtle, .bg-secondary-subtle, .bg-success-subtle, .bg-info-subtle, .bg-warning-subtle, .bg-danger-subtle) {
+  color: var(--tblr-body-color);
 }
 
 /* .alert-important paints the accent as background with hardcoded white text:

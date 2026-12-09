@@ -28,6 +28,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   links >= 4.5:1).
 
 ### Fixed
+- **Horizontal topbar & multi-column GLPI dropdown menu sorting** (`public/aurora-list-sort.js`):
+  now sorts GLPI 11 & 12's main navigation (`ul.navbar-nav[id^="menu_"]`) in both horizontal
+  and vertical layouts, distributes submenu links cleanly across `.dropdown-menu-columns >
+  .dropdown-menu-column` preserving GLPI's column capacities and 100% reversibility on
+  *GLPI Default*, reads `.menu-label` / `.text-wrap` accurately without grabbing nested
+  submenu links, avoids revealing closed Bootstrap dropdowns (`display: none`), and tracks
+  clicks on both submenu items and their parent top-level menu in `most_used` /
+  `recently_used` modes.
 - **MySQL 1406 (`Data too long for column 'palette'`) on `/front/preference.php`**:
   `glpi_users.palette` is `CHAR(20)` in GLPI 11 and 12. Renamed the two 23-character
   palette IDs `aurora-catppuccin-mocha` and `aurora-catppuccin-latte` to `aurora-mocha`

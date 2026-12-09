@@ -32,6 +32,17 @@ final class ThemeInstaller
 
     public static function detectGlpiThemesDir(): ?string
     {
+        if (class_exists(\Glpi\UI\ThemeManager::class)) {
+            try {
+                $dir = \Glpi\UI\ThemeManager::getInstance()->getCustomThemesDirectory();
+                if (is_string($dir) && $dir !== '') {
+                    return rtrim($dir, '/\\');
+                }
+            } catch (\Throwable) {
+                // Fall back to constants below.
+            }
+        }
+
         if (defined('GLPI_THEMES_DIR') && is_string(GLPI_THEMES_DIR) && GLPI_THEMES_DIR !== '') {
             return rtrim(GLPI_THEMES_DIR, '/\\');
         }
@@ -167,10 +178,71 @@ final class ThemeInstaller
             }
         }
 
+        // Sweep any remaining `aurora-*.scss` or `aurora-*.css` owned by Aurora Themes
+        // (never touches GLPI's built-in `auror.scss` / `auror_dark.scss`).
+        $entries = @scandir($this->targetDir);
+        if (is_array($entries)) {
+            foreach ($entries as $entry) {
+                if (preg_match('/^aurora-[a-z0-9-]+\.s?css$/', $entry) !== 1) {
+                    continue;
+                }
+                $full = $this->targetDir . '/' . $entry;
+                if (!is_file($full)) {
+                    continue;
+                }
+                if (@unlink($full)) {
+                    $key = pathinfo($entry, PATHINFO_FILENAME);
+                    if (!in_array($key, $removed, true)) {
+                        $removed[] = $key;
+                    }
+                } else {
+                    $errors[] = "Failed to remove palette file: {$full}";
+                }
+            }
+        }
+
         return [
             'removed' => $removed,
             'errors'  => $errors,
         ];
+    }
+
+    /**
+     * Best-effort eviction of compiled SCSS entries for Aurora palettes from GLPI's cache.
+     */
+    public function clearCompiledCssCache(): void
+    {
+        global $GLPI_CACHE;
+
+        if (!is_object($GLPI_CACHE) || !defined('GLPI_VERSION')) {
+            return;
+        }
+
+        $ver = (string) GLPI_VERSION;
+        $ids = array_unique(array_merge(
+            array_keys(PaletteRegistry::all()),
+            array_keys(PaletteRegistry::LEGACY_ID_MAP)
+        ));
+
+        $keys = [];
+        foreach ($ids as $id) {
+            $keys[] = 'css_' . $ver . '_' . $id;
+            $keys[] = 'css_' . $ver . '_' . $id . '.scss';
+            $keys[] = 'css_' . $ver . '_sourcemap_' . $id;
+            $keys[] = 'css_' . $ver . '_sourcemap_' . $id . '.scss';
+        }
+
+        try {
+            if (method_exists($GLPI_CACHE, 'deleteMultiple')) {
+                $GLPI_CACHE->deleteMultiple($keys);
+            } elseif (method_exists($GLPI_CACHE, 'delete')) {
+                foreach ($keys as $k) {
+                    $GLPI_CACHE->delete($k);
+                }
+            }
+        } catch (\Throwable) {
+            // Fail open: cache eviction is best-effort.
+        }
     }
 
     private function ensureWritableTargetDir(): ?string

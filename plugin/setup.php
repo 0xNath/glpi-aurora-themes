@@ -91,6 +91,10 @@ function plugin_init_aurorathemes(): void
         'aurora-switcher.js',
         'aurora-config.js',
     ];
+    $PLUGIN_HOOKS[Hooks::PRE_ITEM_UPDATE]['aurorathemes'] = [
+        \User::class   => 'plugin_aurorathemes_pre_user_update',
+        \Config::class => 'plugin_aurorathemes_pre_config_update',
+    ];
 
     // Fail-open: never allow an init exception to deactivate the plugin in GLPI.
     try {
@@ -119,6 +123,15 @@ function plugin_init_aurorathemes(): void
 
         $config = Settings::structured();
         $userExplicitPalette = Settings::userExplicitPalette($uid);
+
+        // Keep the user's last native GLPI theme backed up for clean restoration on uninstall.
+        if ($userExplicitPalette !== '' && !PaletteRegistry::isAuroraPalette($userExplicitPalette)) {
+            $safeNative = Settings::normalizeNativePalette($userExplicitPalette);
+            if ($safeNative !== '' && Settings::userLastNativePalette($uid) !== $safeNative) {
+                Settings::saveUserLastNativePalette($uid, $safeNative);
+            }
+        }
+
         $resolved = ThemeResolver::resolve($userExplicitPalette, $profileId, $config, $entityChain);
 
         // Reflect active entity brand colors/label in the quick-switcher's Company Brand entry.

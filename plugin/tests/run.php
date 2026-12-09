@@ -722,5 +722,59 @@ assertTrue(
     'aurora-switcher.css must style the user-menu dropdown item and left-opening flyout panel'
 );
 
+// 15. Native GLPI palette tracking and clean restoration on uninstall
+assertTrue(PaletteRegistry::isAuroraPalette('aurora-mocha'), 'aurora-mocha must be recognized as an Aurora palette');
+assertTrue(PaletteRegistry::isAuroraPalette('aurora-company'), 'aurora-company must be recognized as an Aurora palette');
+assertTrue(PaletteRegistry::isAuroraPalette('aurora-catppuccin-mocha'), 'legacy aurora-catppuccin-mocha must be recognized as an Aurora palette');
+assertTrue(!PaletteRegistry::isAuroraPalette('auror'), 'Built-in GLPI auror must NOT be treated as an Aurora palette');
+assertTrue(!PaletteRegistry::isAuroraPalette('auror_dark'), 'Built-in GLPI auror_dark must NOT be treated as an Aurora palette');
+assertTrue(!PaletteRegistry::isAuroraPalette('midnight'), 'Built-in GLPI midnight must NOT be treated as an Aurora palette');
+assertTrue(!PaletteRegistry::isAuroraPalette(''), 'Empty palette must NOT be treated as an Aurora palette');
+
+assertSame('auror_dark', Settings::normalizeNativePalette('auror_dark'), 'Valid native palette must pass normalization');
+assertSame('', Settings::normalizeNativePalette('aurora-dracula'), 'Aurora palette must never be saved as native backup');
+assertSame('', Settings::normalizeNativePalette('../evil'), 'Invalid characters must be rejected by normalizeNativePalette');
+assertSame('', Settings::normalizeNativePalette(str_repeat('a', 21)), 'Palette >20 chars must be rejected by normalizeNativePalette');
+
+// Transition chain: auror_dark -> aurora-mocha -> aurora-dracula -> midnight -> aurora-nord -> uninstall
+$saved = '';
+$saved = Settings::computeNextNativePalette($saved, 'auror_dark', 'aurora-mocha');
+assertSame('auror_dark', $saved, 'Switching from native auror_dark to aurora-mocha must remember auror_dark');
+$saved = Settings::computeNextNativePalette($saved, 'aurora-mocha', 'aurora-dracula');
+assertSame('auror_dark', $saved, 'Switching between Aurora palettes must preserve auror_dark');
+$saved = Settings::computeNextNativePalette($saved, 'aurora-dracula', '');
+assertSame('auror_dark', $saved, 'Resetting from Aurora to profile/GLPI default keeps earlier native backup');
+$saved = Settings::computeNextNativePalette($saved, 'aurora-dracula', 'midnight');
+assertSame('midnight', $saved, 'Switching to native midnight updates remembered native palette to midnight');
+$saved = Settings::computeNextNativePalette($saved, 'midnight', 'aurora-nord');
+assertSame('midnight', $saved, 'Switching from midnight to aurora-nord remembers midnight');
+
+// Restore decisions on uninstall
+assertSame(['palette' => 'midnight'], Settings::computeRestoredPalette('aurora-nord', $saved), 'User on Aurora palette must restore their last native GLPI theme');
+assertSame(['palette' => null], Settings::computeRestoredPalette('aurora-mocha', ''), 'User with no prior native override must restore to NULL (GLPI default)');
+assertSame(['palette' => null], Settings::computeRestoredPalette('aurora-mocha', 'aurora-dracula'), 'Corrupt Aurora backup value must fail safe to NULL');
+assertSame(null, Settings::computeRestoredPalette('classic', 'midnight'), 'User already on native GLPI theme must not be touched on uninstall');
+assertSame(null, Settings::computeRestoredPalette('', 'midnight'), 'User with NULL/empty palette must not be touched on uninstall');
+
+// Clearing from a native theme to GLPI default clears the backup
+assertSame('', Settings::computeNextNativePalette('auror_dark', 'auror_dark', ''), 'Clearing native auror_dark to default clears backup');
+
+// ThemeInstaller::uninstall() must remove stray aurora-*.scss/.css while preserving built-in auror.scss & unrelated themes
+$sweepDir = sys_get_temp_dir() . '/aurora-uninstall-sweep-' . bin2hex(random_bytes(4));
+mkdir($sweepDir, 0755, true);
+file_put_contents($sweepDir . '/aurora-mocha.scss', '/* aurora */');
+file_put_contents($sweepDir . '/aurora-old-theme.css', '/* stray aurora */');
+file_put_contents($sweepDir . '/auror.scss', '/* glpi core */');
+file_put_contents($sweepDir . '/custom-corp.scss', '/* admin custom */');
+$sweepInstaller = new ThemeInstaller(dirname(__DIR__) . '/palettes', $sweepDir);
+$sweepRes = $sweepInstaller->uninstall();
+assertTrue(!is_file($sweepDir . '/aurora-mocha.scss'), 'Uninstall must delete aurora-mocha.scss');
+assertTrue(!is_file($sweepDir . '/aurora-old-theme.css'), 'Uninstall must delete stray aurora-*.css');
+assertTrue(is_file($sweepDir . '/auror.scss'), 'Uninstall must NEVER delete built-in GLPI auror.scss');
+assertTrue(is_file($sweepDir . '/custom-corp.scss'), 'Uninstall must NEVER delete unrelated custom themes');
+@unlink($sweepDir . '/auror.scss');
+@unlink($sweepDir . '/custom-corp.scss');
+@rmdir($sweepDir);
+
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

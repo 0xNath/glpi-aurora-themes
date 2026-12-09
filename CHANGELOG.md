@@ -38,6 +38,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   links >= 4.5:1).
 
 ### Fixed
+- **Clean restoration of each user's last native GLPI theme on uninstall** (`hook.php`,
+  `setup.php`, `ajax/preference.php`, `Settings.php`, `ThemeInstaller.php`): snapshots
+  existing native GLPI palettes on install and remembers each user's (and global
+  `core/palette`'s) latest non-Aurora GLPI theme across both the Aurora switcher and GLPI's
+  native Personalization screen (`PRE_ITEM_UPDATE`). On plugin uninstall, removes all
+  `aurora-*.scss`/`.css` files from `GLPI_THEMES_DIR`, evicts compiled Aurora entries from
+  `$GLPI_CACHE`, restores every affected `glpi_users.palette` row (and global `core/palette`
+  + active `$_SESSION['glpipalette']`) back to the user's last native GLPI theme, and cleans
+  up all plugin config rows.
 - **Quick-switcher placement in GLPI's user dropdown menu** (`public/aurora-switcher.js`,
   `public/aurora-switcher.css`): moved the Aurora Themes trigger out of the narrow topbar
   `.btn-group` (where it clipped beside the user avatar) directly into GLPI's user menu

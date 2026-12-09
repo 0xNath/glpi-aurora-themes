@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-09
+
 ### Fixed
 - **Comprehensive GLPI 11 & 12 UI audit & dark/light polish** (`aurora-animations.css`,
   `aurora-design.css`, `aurora-switcher.css`, `aurora-switcher.js`, `aurora-latte.scss`,

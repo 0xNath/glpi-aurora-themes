@@ -21,6 +21,9 @@ use Session;
 
 final class EntityTab extends CommonGLPI
 {
+    // Tabler icon shown next to the tab label, like every native GLPI tab.
+    public const TAB_ICON = 'ti ti-palette';
+
     // Do not redeclare $rightname: GLPI 12 types it as string while GLPI 11 leaves it untyped.
     // Rights are checked explicitly in getTabNameForItem() and displayTabContentForItem().
 
@@ -32,7 +35,7 @@ final class EntityTab extends CommonGLPI
     public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0): string
     {
         return $item instanceof Entity && Session::haveRight('entity', READ)
-            ? self::getTypeName()
+            ? self::createTabEntry(self::getTypeName(), 0, null, self::TAB_ICON)
             : '';
     }
 

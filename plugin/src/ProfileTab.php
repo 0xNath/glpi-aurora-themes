@@ -20,6 +20,9 @@ use Session;
 
 final class ProfileTab extends CommonGLPI
 {
+    // Tabler icon shown next to the tab label, like every native GLPI tab.
+    public const TAB_ICON = 'ti ti-palette';
+
     // Do not redeclare $rightname: see EntityTab.
 
     public static function getTypeName($nb = 0): string
@@ -30,7 +33,7 @@ final class ProfileTab extends CommonGLPI
     public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0): string
     {
         return $item instanceof Profile && Session::haveRight('profile', READ)
-            ? self::getTypeName()
+            ? self::createTabEntry(self::getTypeName(), 0, null, self::TAB_ICON)
             : '';
     }
 

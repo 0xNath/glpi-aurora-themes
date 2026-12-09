@@ -51,12 +51,15 @@
   font-family: var(--aurora-font-mono);
 }
 
-:root[data-glpi-theme^="aurora-"] a {
+/* Zero-specificity root (:where) so links keep Tabler's palette color while every
+   component color still wins: .btn, .nav-link, .dropdown-item, Leaflet controls,
+   FullCalendar events, alert links… (`:root[…] a` used to beat `a.btn-secondary`). */
+:where(:root[data-glpi-theme^="aurora-"]) a {
   color: var(--tblr-link-color);
   text-underline-offset: 2px;
 }
 
-:root[data-glpi-theme^="aurora-"] a:hover {
+:where(:root[data-glpi-theme^="aurora-"]) a:hover {
   color: var(--tblr-link-hover-color);
 }
 
@@ -79,8 +82,10 @@
   box-shadow: 0 1px 0 var(--tblr-border-color-translucent);
 }
 
-:root[data-glpi-theme^="aurora-"] header.navbar .btn,
-:root[data-glpi-theme^="aurora-"] .topbar .btn,
+/* Neutral topbar buttons only: colored buttons (the "+ Add" .btn-primary context link,
+   outline/ghost color variants) keep their own foreground. */
+:root[data-glpi-theme^="aurora-"] header.navbar .btn:not([class*="btn-primary"], [class*="btn-success"], [class*="btn-info"], [class*="btn-warning"], [class*="btn-danger"], .btn-secondary, [class*="btn-outline-"]:not(.btn-outline-secondary), [class*="btn-ghost-"]:not(.btn-ghost-secondary)),
+:root[data-glpi-theme^="aurora-"] .topbar .btn:not([class*="btn-primary"], [class*="btn-success"], [class*="btn-info"], [class*="btn-warning"], [class*="btn-danger"], .btn-secondary, [class*="btn-outline-"]:not(.btn-outline-secondary), [class*="btn-ghost-"]:not(.btn-ghost-secondary)),
 :root[data-glpi-theme^="aurora-"] .topbar .nav-link,
 :root[data-glpi-theme^="aurora-"] .breadcrumb-item,
 :root[data-glpi-theme^="aurora-"] .breadcrumb-item a {
@@ -138,7 +143,6 @@
 :root[data-glpi-theme^="aurora-"] aside.navbar .nav-link.active {
   background-color: var(--glpi-mainmenu-active-bg);
   color: var(--glpi-mainmenu-active-fg);
-  box-shadow: inset 3px 0 0 var(--tblr-primary);
   font-weight: 600;
 }
 
@@ -162,23 +166,79 @@
   color: var(--tblr-dropdown-link-hover-color);
 }
 
+/* Expanded sidebar: GLPI styles its menu with `.sidebar #navbar-menu …` (ID
+   specificity, padding/radius forced) and draws a 3px left border on sections and
+   items. Work with that structure instead of against it: one accent bar (GLPI's
+   border, no extra inset shadow → no double bar), flat rows (no rounded corners
+   bending the bar into brackets), no 50%-black separator line on sub-items, and the
+   palette's active colors (GLPI's translucent primary label failed WCAG on Latte). */
+:root[data-glpi-theme^="aurora-"] body:not(.navbar-collapsed) .sidebar #navbar-menu .nav-item .nav-link {
+  color: var(--glpi-mainmenu-fg);
+  border-left-color: transparent;
+  box-shadow: none;
+  margin-inline: 0;
+}
+
+:root[data-glpi-theme^="aurora-"] body:not(.navbar-collapsed) .sidebar #navbar-menu .nav-item .nav-link:hover {
+  color: var(--tblr-heading-color);
+  background-color: var(--aurora-hover-bg);
+}
+
+:root[data-glpi-theme^="aurora-"] body:not(.navbar-collapsed) .sidebar #navbar-menu .nav-item .nav-link:is(.active, .show) {
+  color: var(--glpi-mainmenu-active-fg);
+  border-left-color: var(--tblr-primary);
+  background-color: transparent;
+  font-weight: 600;
+}
+
+:root[data-glpi-theme^="aurora-"] body:not(.navbar-collapsed) .sidebar #navbar-menu .nav-item .nav-link:is(.active, .show) + .dropdown-menu {
+  background-color: color-mix(in srgb, var(--glpi-mainmenu-bg) 92%, var(--glpi-mainmenu-fg)) !important;
+  color: var(--glpi-mainmenu-fg) !important;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:root[data-glpi-theme^="aurora-"] body:not(.navbar-collapsed) .sidebar #navbar-menu .nav-item .nav-link:is(.active, .show) + .dropdown-menu .dropdown-item {
+  color: var(--glpi-mainmenu-fg);
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  font-weight: 500;
+}
+
+:root[data-glpi-theme^="aurora-"] body:not(.navbar-collapsed) .sidebar #navbar-menu .nav-item .nav-link:is(.active, .show) + .dropdown-menu .dropdown-item:hover {
+  color: var(--tblr-heading-color);
+  background-color: var(--aurora-hover-bg);
+  border-left-color: color-mix(in srgb, var(--tblr-primary) 55%, transparent);
+}
+
+:root[data-glpi-theme^="aurora-"] body:not(.navbar-collapsed) .sidebar #navbar-menu .nav-item .nav-link:is(.active, .show) + .dropdown-menu .dropdown-item.active {
+  color: var(--glpi-mainmenu-active-fg);
+  background-color: var(--glpi-mainmenu-active-bg);
+  border-left-color: var(--tblr-primary);
+  font-weight: 600;
+}
+
 /* ==========================================================================
    4. Ghost, Icon & Toolbar Buttons (Fixes Dark-on-Dark GLPI Icons Completely)
    ========================================================================== */
+/* Neutral icon/toolbar buttons only: colored variants (search .btn-primary "Search",
+   .btn-ghost-danger trash toggle, checked .btn-ghost-info view toggle…) keep the
+   foreground Tabler computes for their background. */
 :root[data-glpi-theme^="aurora-"] .btn-ghost-secondary,
-:root[data-glpi-theme^="aurora-"] .btn-icon,
 :root[data-glpi-theme^="aurora-"] .btn-outline-secondary,
-:root[data-glpi-theme^="aurora-"] .search_page .search-header .search-controls .btn,
-:root[data-glpi-theme^="aurora-"] .dashboard .toolbar .btn,
-:root[data-glpi-theme^="aurora-"] .dashboard-header .btn {
+:root[data-glpi-theme^="aurora-"] .btn-icon:not([class*="btn-primary"], [class*="btn-success"], [class*="btn-info"], [class*="btn-warning"], [class*="btn-danger"], .btn-secondary, [class*="btn-outline-"], [class*="btn-ghost-"], .active, :checked + .btn),
+:root[data-glpi-theme^="aurora-"] .search_page .search-header .search-controls .btn:not([class*="btn-primary"], [class*="btn-success"], [class*="btn-info"], [class*="btn-warning"], [class*="btn-danger"], .btn-secondary, [class*="btn-outline-"]:not(.btn-outline-secondary), [class*="btn-ghost-"]:not(.btn-ghost-secondary), .active, :checked + .btn),
+:root[data-glpi-theme^="aurora-"] .dashboard .toolbar .btn:not([class*="btn-primary"], [class*="btn-success"], [class*="btn-info"], [class*="btn-warning"], [class*="btn-danger"], .btn-secondary),
+:root[data-glpi-theme^="aurora-"] .dashboard-header .btn:not([class*="btn-primary"], [class*="btn-success"], [class*="btn-info"], [class*="btn-warning"], [class*="btn-danger"], .btn-secondary) {
   color: var(--aurora-icon-fg);
 }
 
 :root[data-glpi-theme^="aurora-"] .btn-ghost-secondary:hover,
 :root[data-glpi-theme^="aurora-"] .btn-ghost-secondary:focus-visible,
-:root[data-glpi-theme^="aurora-"] .btn-icon:hover,
-:root[data-glpi-theme^="aurora-"] .btn-icon:focus-visible,
-:root[data-glpi-theme^="aurora-"] .search_page .search-header .search-controls .btn:hover {
+:root[data-glpi-theme^="aurora-"] .btn-icon:not([class*="btn-primary"], [class*="btn-success"], [class*="btn-info"], [class*="btn-warning"], [class*="btn-danger"], .btn-secondary, [class*="btn-outline-"], [class*="btn-ghost-"], .active, :checked + .btn):hover,
+:root[data-glpi-theme^="aurora-"] .btn-icon:not([class*="btn-primary"], [class*="btn-success"], [class*="btn-info"], [class*="btn-warning"], [class*="btn-danger"], .btn-secondary, [class*="btn-outline-"], [class*="btn-ghost-"], .active, :checked + .btn):focus-visible,
+:root[data-glpi-theme^="aurora-"] .search_page .search-header .search-controls .btn-ghost-secondary:hover {
   background-color: var(--aurora-hover-bg);
   color: var(--tblr-heading-color);
 }
@@ -282,9 +342,9 @@
   background-color: var(--tblr-table-hover-bg);
 }
 
-:root[data-glpi-theme^="aurora-"] table.table-striped > tbody > tr:nth-of-type(odd) > * {
-  background-color: var(--tblr-table-striped-bg);
-}
+/* Striping is left to Tabler (--tblr-table-striped-bg on even rows via its inset
+   box-shadow): painting odd rows here as well tinted every row of GLPI's
+   .table-striped search results and erased the zebra effect. */
 
 /* ==========================================================================
    6. Cards, Modals, Dropdowns, Tabs & Form Controls
@@ -415,6 +475,14 @@
   box-shadow: 0 0 0 3px var(--aurora-glow);
 }
 
+/* GLPI form editor inline titles (.content-editable-h1/-h2) are inputs styled as plain
+   headings: keep them transparent instead of dark input bars behind every title. */
+:root[data-glpi-theme^="aurora-"] .form-control:is(.content-editable-h1, .content-editable-h2),
+:root[data-glpi-theme^="aurora-"] .form-control:is(.content-editable-h1, .content-editable-h2):focus {
+  background-color: transparent;
+  box-shadow: none;
+}
+
 :root[data-glpi-theme^="aurora-"] .form-check-input:not(:checked) {
   background-color: var(--tblr-input-bg);
   border-color: var(--tblr-input-border-color);
@@ -423,6 +491,13 @@
 :root[data-glpi-theme^="aurora-"] .form-check-input:checked {
   background-color: var(--tblr-primary);
   border-color: var(--tblr-primary);
+}
+
+/* Tabler rounds checkboxes with --tblr-border-radius: with Aurora's 0.5rem radius a
+   1rem checkbox became a circle, indistinguishable from a radio button. Switches keep
+   their pill shape. */
+:root[data-glpi-theme^="aurora-"] .form-check-input[type="checkbox"]:not(.form-switch *) {
+  border-radius: 0.3em;
 }
 
 /* ==========================================================================
@@ -447,8 +522,11 @@
   font-weight: 600;
 }
 
+/* 1rem instead of 999px: single-line badges still render as pills (the radius is
+   clamped to half their height) but badges wrapped on several lines in narrow table
+   cells ("Waiting for approval") become rounded rectangles instead of ovals. */
 :root[data-glpi-theme^="aurora-"] .badge:not(.itil-badge) {
-  border-radius: 999px;
+  border-radius: 1rem;
 }
 
 :root[data-glpi-theme^="aurora-"] .badge.itil-badge {
@@ -514,7 +592,179 @@
 :root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] {
   --bs-tertiary-bg: var(--tblr-bg-surface-secondary);
   --bs-secondary-bg: var(--tblr-bg-surface-secondary);
-  --tblr-bg-surface-tertiary: var(--tblr-bg-surface-secondary);
+
+  /* Text drawn on top of the (pastel) accent colors of dark palettes. Tabler defaults
+     every *-fg to --tblr-light, i.e. light text on light accents: unreadable
+     .btn-info "Disable demonstration", .badge.bg-success, etc. */
+  --aurora-on-accent: var(--tblr-dark);
+  --tblr-success-fg: var(--aurora-on-accent);
+  --tblr-info-fg: var(--aurora-on-accent);
+  --tblr-warning-fg: var(--aurora-on-accent);
+  --tblr-danger-fg: var(--aurora-on-accent);
+
+  /* Tabler's named colors (text-red, bg-blue-lt, btn-outline-red, timeline badges…)
+     stay tuned for white backgrounds; lift them for dark surfaces (semantic ones map
+     to the palette, the others to soft pastel tones). Their -lt variants are derived
+     from these by Tabler at :root, so they follow automatically. */
+  --tblr-blue: #74a9fb;
+  --tblr-blue-rgb: 116, 169, 251;
+  --tblr-azure: #5ec8f8;
+  --tblr-azure-rgb: 94, 200, 248;
+  --tblr-indigo: #939cf9;
+  --tblr-indigo-rgb: 147, 156, 249;
+  --tblr-purple: #c99cfc;
+  --tblr-purple-rgb: 201, 156, 252;
+  --tblr-pink: #f58bc4;
+  --tblr-pink-rgb: 245, 139, 196;
+  --tblr-red: var(--tblr-danger);
+  --tblr-red-rgb: var(--tblr-danger-rgb);
+  --tblr-orange: #fba25e;
+  --tblr-orange-rgb: 251, 162, 94;
+  --tblr-yellow: var(--tblr-warning);
+  --tblr-yellow-rgb: var(--tblr-warning-rgb);
+  --tblr-lime: #b0eb5c;
+  --tblr-lime-rgb: 176, 235, 92;
+  --tblr-green: var(--tblr-success);
+  --tblr-green-rgb: var(--tblr-success-rgb);
+  --tblr-teal: #4ddcc9;
+  --tblr-teal-rgb: 77, 220, 201;
+  --tblr-cyan: var(--tblr-info);
+  --tblr-cyan-rgb: var(--tblr-info-rgb);
+  --tblr-blue-fg: var(--aurora-on-accent);
+  --tblr-azure-fg: var(--aurora-on-accent);
+  --tblr-indigo-fg: var(--aurora-on-accent);
+  --tblr-purple-fg: var(--aurora-on-accent);
+  --tblr-pink-fg: var(--aurora-on-accent);
+  --tblr-red-fg: var(--aurora-on-accent);
+  --tblr-orange-fg: var(--aurora-on-accent);
+  --tblr-yellow-fg: var(--aurora-on-accent);
+  --tblr-lime-fg: var(--aurora-on-accent);
+  --tblr-green-fg: var(--aurora-on-accent);
+  --tblr-teal-fg: var(--aurora-on-accent);
+  --tblr-cyan-fg: var(--aurora-on-accent);
+
+  /* Input icon addons (dropdown search fields) used Tabler's gray-400: invisible. */
+  --tblr-icon-color: var(--tblr-muted);
+}
+
+/* .alert-important paints the accent as background with hardcoded white text:
+   white on pastel yellow/cyan was unreadable (e.g. GLPI's default-password warning). */
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .alert-important:not(.alert-dark, .alert-secondary, .alert-muted) {
+  color: var(--aurora-on-accent);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .alert-important .alert-link,
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .alert-important a:not(.btn) {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* Solid named-color badges & ribbons (marketplace offers, webhook queue states,
+   template ribbons) inherit the light body color: use the dark on-accent text. */
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] :is(.badge, .ribbon):is(.bg-primary, .bg-blue, .bg-azure, .bg-indigo, .bg-purple, .bg-pink, .bg-red, .bg-orange, .bg-yellow, .bg-lime, .bg-green, .bg-teal, .bg-cyan, .bg-success, .bg-info, .bg-warning, .bg-danger) {
+  color: var(--aurora-on-accent);
+}
+
+/* .bg-dark-lt / .text-dark use --tblr-dark, which is the page background in dark
+   palettes (e.g. the KB author badge was dark-on-dark). */
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .bg-dark-lt {
+  color: var(--tblr-body-color) !important;
+  background-color: rgba(var(--tblr-body-color-rgb), 0.1) !important;
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .text-dark:not(.bg-primary, .bg-success, .bg-info, .bg-warning, .bg-danger, .bg-blue, .bg-azure, .bg-indigo, .bg-purple, .bg-pink, .bg-red, .bg-orange, .bg-yellow, .bg-lime, .bg-green, .bg-teal, .bg-cyan) {
+  color: var(--tblr-body-color) !important;
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .bg-white:not(.badge) {
+  background-color: var(--tblr-bg-surface) !important;
+  color: var(--tblr-body-color) !important;
+}
+
+/* .table-light rows (approval progress) stayed white with light text. */
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .table-light {
+  --tblr-table-color: var(--tblr-body-color);
+  --tblr-table-bg: var(--tblr-bg-surface-secondary);
+  --tblr-table-border-color: var(--tblr-border-color);
+  --tblr-table-striped-bg: var(--tblr-bg-surface-secondary);
+  --tblr-table-hover-bg: var(--aurora-hover-bg);
+  color: var(--tblr-body-color);
+}
+
+/* GLPI ITIL status colors are tuned for white backgrounds: black "Closed/Solved"
+   and navy "Planned" icons vanished on dark surfaces. */
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] :is(.itilstatus, .validationstatus):is(.closed, .solved, .observe, .canceled) {
+  --status-color: var(--tblr-muted);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] :is(.itilstatus, .validationstatus).planned {
+  --status-color: var(--tblr-link-color);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] :is(.itilstatus, .validationstatus).refused {
+  --status-color: var(--tblr-danger);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] :is(.itilstatus, .validationstatus).accepted {
+  --status-color: var(--tblr-success);
+}
+
+/* ==========================================================================
+   8. Light Sidebars, Avatars, Planning (FullCalendar) & Misc. Polish
+   ========================================================================== */
+
+/* GLPI always draws the white logo; on a light sidebar (Latte, or a light Company
+   Brand sidebar flagged by aurora-switcher.js) it vanished. */
+:root[data-glpi-theme="aurora-latte"],
+:root[data-glpi-theme^="aurora-"][data-aurora-sidebar-tone="light"] {
+  --glpi-logo: var(--glpi-logo-dark);
+  --glpi-logo-reduced: var(--glpi-logo-dark-reduced);
+}
+
+:root[data-glpi-theme^="aurora-"][data-aurora-sidebar-tone="dark"] {
+  --glpi-logo: var(--glpi-logo-light);
+  --glpi-logo-reduced: var(--glpi-logo-light-reduced);
+}
+
+/* User initials on their colored avatar: Tabler's secondary text color dropped to
+   ~2.4:1 on GLPI's mid-tone avatar colors in light palettes. */
+:root[data-glpi-theme^="aurora-"] .avatar[style*="background-color"] {
+  color: var(--tblr-dark);
+}
+
+:root[data-glpi-theme^="aurora-"] .required {
+  color: var(--tblr-danger);
+}
+
+/* FullCalendar (Planning, Personal View): white list-day headers, olive "today"
+   column and borders that ignored the palette. */
+:root[data-glpi-theme^="aurora-"] {
+  --fc-border-color: var(--tblr-border-color);
+  --fc-page-bg-color: var(--tblr-bg-surface);
+  --fc-neutral-bg-color: var(--tblr-bg-surface-secondary);
+  --fc-neutral-text-color: var(--tblr-muted);
+  --fc-today-bg-color: rgba(var(--tblr-primary-rgb), 0.08);
+  --fc-highlight-color: rgba(var(--tblr-primary-rgb), 0.16);
+  --fc-list-event-hover-bg-color: var(--aurora-hover-bg);
+  --fc-non-business-color: rgba(var(--tblr-body-color-rgb), 0.03);
+}
+
+:root[data-glpi-theme^="aurora-"] .fc .fc-list-day-cushion,
+:root[data-glpi-theme^="aurora-"] .fc .fc-list-day > th {
+  background-color: var(--fc-neutral-bg-color);
+  color: var(--tblr-heading-color);
+}
+
+/* Links inside an event take the event text color (picked for the event background),
+   not the palette link color (light blue on pale yellow events). */
+:root[data-glpi-theme^="aurora-"] .fc-event a {
+  color: inherit;
+}
+
+/* In list views the event background is the page, not the event color: GLPI's dark
+   event text (chosen for pastel event backgrounds) became dark-on-dark. */
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .fc-list-event :is(.fc-content, .fc-title, .fc-time, .fc-list-event-title, .fc-list-event-time) {
+  color: var(--tblr-body-color) !important;
 }
 
 :root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .bg-body-tertiary,
@@ -567,12 +817,18 @@
   filter: invert(1) grayscale(100%) brightness(180%);
 }
 
-:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .fileupload .dropzone,
-:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .fileupload_info {
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .fileupload .dropzone {
   background-color: var(--tblr-bg-surface-secondary) !important;
   border: 2px dashed var(--tblr-border-color) !important;
   color: var(--tblr-body-color) !important;
   border-radius: var(--tblr-border-radius-lg);
+}
+
+/* .fileupload_info sits inside the dropzone: a second dashed border drew a dotted
+   separator line through the upload box. */
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .fileupload_info {
+  background-color: transparent !important;
+  color: var(--tblr-body-color) !important;
 }
 
 :root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .fileupload .dropzone:hover {
@@ -600,6 +856,156 @@
 :root[data-glpi-theme^="aurora-"] .list-group-item-action:hover {
   background-color: var(--aurora-hover-bg);
   color: var(--tblr-heading-color);
+}
+
+/* ==========================================================================
+   9. Helpdesk Home, Dashboards, Marketplace, Impact, Logs, RichText & Legacy
+   ========================================================================== */
+
+/* Helpdesk / Self-Service Home */
+:root[data-glpi-theme^="aurora-"] .home-search::placeholder {
+  color: var(--tblr-muted);
+  opacity: 0.9;
+}
+
+:root[data-glpi-theme^="aurora-"] .home-tickets-tabs,
+:root[data-glpi-theme^="aurora-"] .home-tickets-tabs .nav-link {
+  border-bottom-color: var(--tblr-border-color) !important;
+}
+
+:root[data-glpi-theme^="aurora-"] .home-tickets-tabs .nav-link.active,
+:root[data-glpi-theme^="aurora-"] .home-tickets-tabs .active {
+  background-color: var(--tblr-bg-surface) !important;
+  color: var(--tblr-heading-color) !important;
+}
+
+/* Dashboards */
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .dashboard .loading-card .fa-spin {
+  color: var(--aurora-icon-fg);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .dashboard .card-error {
+  border-color: rgba(var(--tblr-danger-rgb), 0.45);
+  background: rgba(var(--tblr-danger-rgb), 0.14);
+  color: var(--tblr-danger);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .dashboard .card-warning {
+  border-color: rgba(var(--tblr-warning-rgb), 0.45);
+  background: rgba(var(--tblr-warning-rgb), 0.14);
+  color: var(--tblr-warning);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .dashboard .card:not([style*="background"]) .summary-numbers .table .line,
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .dashboard .summary-numbers:not([style*="background"]) .table .line {
+  color: var(--tblr-body-color);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .dashboard .card:not([style*="background"]) .multiple-numbers .table .line .icon,
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .dashboard .multiple-numbers:not([style*="background"]) .table .line .icon {
+  color: var(--aurora-icon-fg);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .dashboard .markdown textarea.markdown_content {
+  background-color: var(--tblr-input-bg);
+  color: var(--tblr-body-color);
+  border-color: var(--tblr-input-border-color);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .dashboard .search-table .table-container .tab_cadrehov .tab_bg_1 {
+  background-color: var(--tblr-table-striped-bg);
+}
+
+/* Marketplace */
+:root[data-glpi-theme^="aurora-"] .marketplace .left-panel .plugins-tags .tag {
+  border-color: var(--tblr-border-color);
+  color: var(--tblr-body-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .marketplace .left-panel .plugins-tags .tag.active {
+  background-color: var(--tblr-primary);
+  color: var(--tblr-primary-fg);
+  border-color: var(--tblr-primary);
+}
+
+:root[data-glpi-theme^="aurora-"] .marketplace .right-panel .plugins .plugin {
+  background-color: var(--tblr-card-bg);
+  border-color: var(--tblr-border-color);
+  border-radius: var(--tblr-border-radius);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .marketplace .right-panel .plugins .plugin .main .buttons button:not([data-action="disable_plugin"], .download_manually, .need_offers) i {
+  color: var(--aurora-icon-fg);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .marketplace .right-panel .plugins .plugin .footer {
+  background-color: var(--tblr-bg-surface-secondary);
+  color: var(--tblr-muted);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .marketplace .right-panel .plugins .plugin .footer .misc-left .links a i {
+  color: var(--aurora-icon-fg);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .marketplace .right-panel .plugins .plugin .footer .misc-left .links a i:hover {
+  color: var(--tblr-heading-color);
+}
+
+/* Impact Analysis */
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] #network_container.fullscreen {
+  background-color: var(--tblr-body-bg);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] #impact_tools {
+  background-color: var(--tblr-bg-surface);
+  border-color: var(--tblr-border-color);
+  color: var(--tblr-body-color);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .impact_toolbar span {
+  color: var(--aurora-icon-fg);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .impact_toolbar .active {
+  background-color: var(--tblr-primary-lt);
+  border-color: var(--tblr-primary);
+  color: var(--tblr-heading-color);
+}
+
+/* Log Viewer, Rich Text mentions/tags, Rules drag placeholder & Legacy FAQ/Notepad */
+:root[data-glpi-theme^="aurora-"] .log-viewer .log-entries .log_entry:hover {
+  background: var(--aurora-hover-bg);
+}
+
+:root[data-glpi-theme^="aurora-"] .user-mention,
+:root[data-glpi-theme^="aurora-"] [data-user-mention="true"],
+:root[data-glpi-theme^="aurora-"] [data-form-tag="true"] {
+  background: var(--tblr-primary-lt);
+  border: 1px solid rgba(var(--tblr-primary-rgb), 0.3);
+  color: var(--tblr-body-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .sortable-rules .sortable-placeholder {
+  background: rgba(var(--tblr-primary-rgb), 0.14);
+  border-color: var(--tblr-primary);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .faqadd_entries,
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .faqadd_entries:hover {
+  background: var(--tblr-dropdown-bg);
+  border-color: var(--tblr-border-color);
+  box-shadow: var(--aurora-card-shadow);
+  color: var(--tblr-body-color);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .faqadd_entries::after {
+  border-color: transparent transparent var(--tblr-dropdown-bg) transparent;
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .boxnote {
+  background: var(--tblr-bg-surface-secondary);
+  border: 1px solid var(--tblr-border-color);
+  color: var(--tblr-body-color);
 }
 
 /* Slim themed scrollbars */

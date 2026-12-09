@@ -22,6 +22,9 @@ use User;
 
 final class PreferenceTab extends CommonGLPI
 {
+    // Tabler icon shown next to the tab label, like every native GLPI tab.
+    public const TAB_ICON = 'ti ti-palette';
+
     // Do not redeclare $rightname: see EntityTab.
 
     public static function getTypeName($nb = 0): string
@@ -32,10 +35,10 @@ final class PreferenceTab extends CommonGLPI
     public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0): string
     {
         if ($item instanceof Preference && (int) Session::getLoginUserID() > 0) {
-            return self::getTypeName();
+            return self::createTabEntry(self::getTypeName(), 0, null, self::TAB_ICON);
         }
         if ($item instanceof User && (int) $item->getID() > 0 && Session::haveRight('user', READ)) {
-            return self::getTypeName();
+            return self::createTabEntry(self::getTypeName(), 0, null, self::TAB_ICON);
         }
 
         return '';
@@ -113,7 +116,7 @@ final class PreferenceTab extends CommonGLPI
             . ($userPref['enabled'] ? ' checked' : '') . $disabledAttr . '>';
         echo '<span class="form-check-label fw-semibold">Enable aesthetic list sorting for this user</span>';
         echo '</label>';
-        echo '<div class="form-hint">Off by default. Turn this on to enable visual sorting and show the quick sort selector in the topbar Themes menu.</div>';
+        echo '<div class="form-hint">Off by default. Turn this on to enable visual sorting and show the quick sort selector in the Aurora Themes entry of the user menu.</div>';
         echo '</div>';
 
         echo '<div class="row g-3 mb-3">';

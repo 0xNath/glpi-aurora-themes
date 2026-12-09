@@ -60,7 +60,7 @@
 
 .aurora-switcher__panel[data-open="true"] {
   display: block;
-  animation: aurora-pop-in 180ms var(--aurora-ease, ease-out) both;
+  animation: aurora-pop-in 180ms var(--aurora-ease, ease-out) backwards;
 }
 
 .aurora-switcher__header {

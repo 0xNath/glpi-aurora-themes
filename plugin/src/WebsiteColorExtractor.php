@@ -12,8 +12,11 @@
  * - Rejects embedded URL credentials and local/internal hostnames.
  * - Resolves DNS and rejects ANY non-public IPv4/IPv6 (blocks RFC1918, loopback,
  *   link-local / cloud metadata 169.254.169.254, CGNAT 100.64.0.0/10, ULA fc00::/7).
+ * - Honors GLPI's configured HTTP proxy (`$CFG_GLPI['proxy_name']`, `proxy_port`,
+ *   `proxy_user`, `proxy_passwd` decrypted via `GLPIKey`, and `proxy_exclusions`)
+ *   while preserving all SSRF target checks.
  * - Manually follows up to 3 redirects, re-validating every hop against SSRF.
- * - Pins the validated IP via CURLOPT_RESOLVE when cURL is available (anti DNS rebinding).
+ * - Pins the validated IP via CURLOPT_RESOLVE on direct connections when cURL is available.
  * - Enforces strict timeouts and byte caps (never exhausts PHP-FPM memory).
  *
  * @license GPL-3.0-or-later
@@ -34,12 +37,129 @@ final class WebsiteColorExtractor
     public const TOTAL_TIMEOUT = 8;
 
     /**
+     * Resolve GLPI's configured HTTP proxy settings if enabled and not excluded.
+     *
+     * Honors `$CFG_GLPI['proxy_name']`, `proxy_port` (default 8080), `proxy_user`,
+     * `proxy_passwd` (decrypted via GLPIKey when available), and `proxy_exclusions`.
+     *
+     * @param array<string, mixed>|null          $cfgGlpi   Optional config array override for tests.
+     * @param callable(string): string|null      $decryptor Optional password decryptor override for tests.
+     * @return array{scheme: 'http'|'https', host: string, port: int, user: string, pass: string}|null
+     */
+    public static function resolveProxyConfig(?array $cfgGlpi = null, ?callable $decryptor = null): ?array
+    {
+        if ($cfgGlpi === null) {
+            global $CFG_GLPI;
+            $cfg = is_array($CFG_GLPI ?? null) ? $CFG_GLPI : [];
+        } else {
+            $cfg = $cfgGlpi;
+        }
+
+        if (is_array($cfg['proxy_exclusions'] ?? null) && in_array(self::class, $cfg['proxy_exclusions'], true)) {
+            return null;
+        }
+
+        $rawName = is_string($cfg['proxy_name'] ?? null) ? trim($cfg['proxy_name']) : '';
+        if ($rawName === '' || preg_match('/[\x00-\x1F\x7F\s]/', $rawName) === 1) {
+            return null;
+        }
+
+        $scheme = 'http';
+        $host = '';
+        $parsedPort = null;
+
+        if (str_contains($rawName, '://')) {
+            $parts = parse_url($rawName);
+            if (!is_array($parts)) {
+                return null;
+            }
+            $parsedScheme = strtolower((string) ($parts['scheme'] ?? ''));
+            if (!in_array($parsedScheme, ['http', 'https'], true)) {
+                return null;
+            }
+            if (isset($parts['user']) || isset($parts['pass'])) {
+                return null;
+            }
+            $host = trim((string) ($parts['host'] ?? ''), '[]');
+            if ($host === '') {
+                return null;
+            }
+            $scheme = $parsedScheme;
+            $parsedPort = isset($parts['port']) ? (int) $parts['port'] : null;
+        } elseif (preg_match('/^\[([^\]]+)\](?::(\d+))?$/', $rawName, $m) === 1) {
+            $host = $m[1];
+            $parsedPort = isset($m[2]) && $m[2] !== '' ? (int) $m[2] : null;
+        } elseif (substr_count($rawName, ':') === 1 && preg_match('/^([^:]+):(\d+)$/', $rawName, $m) === 1) {
+            $host = $m[1];
+            $parsedPort = (int) $m[2];
+        } else {
+            $host = $rawName;
+        }
+
+        if (!str_contains($host, ':')) {
+            $host = rtrim($host, '.');
+        }
+        if ($host === '' || preg_match('/[\x00-\x1F\x7F\s]/', $host) === 1) {
+            return null;
+        }
+
+        $port = 8080;
+        if (isset($cfg['proxy_port']) && is_numeric($cfg['proxy_port'])) {
+            $candidatePort = (int) $cfg['proxy_port'];
+            if ($candidatePort >= 1 && $candidatePort <= 65535) {
+                $port = $candidatePort;
+            }
+        } elseif ($parsedPort !== null && $parsedPort >= 1 && $parsedPort <= 65535) {
+            $port = $parsedPort;
+        }
+
+        $user = is_string($cfg['proxy_user'] ?? null) ? trim($cfg['proxy_user']) : '';
+        if (preg_match('/[\x00-\x1F\x7F]/', $user) === 1) {
+            return null;
+        }
+
+        $pass = '';
+        if ($user !== '' && is_string($cfg['proxy_passwd'] ?? null) && $cfg['proxy_passwd'] !== '') {
+            $rawPass = $cfg['proxy_passwd'];
+            if ($decryptor !== null) {
+                $decrypted = $decryptor($rawPass);
+                $pass = is_string($decrypted) ? $decrypted : '';
+            } elseif (class_exists(\GLPIKey::class)) {
+                try {
+                    $decrypted = (new \GLPIKey())->decrypt($rawPass);
+                    $pass = is_string($decrypted) ? $decrypted : '';
+                } catch (\Throwable $e) {
+                    $pass = '';
+                }
+            } else {
+                $pass = $rawPass;
+            }
+
+            if (preg_match('/[\x00-\x1F\x7F]/', $pass) === 1) {
+                return null;
+            }
+        }
+
+        return [
+            'scheme' => $scheme,
+            'host'   => $host,
+            'port'   => $port,
+            'user'   => $user,
+            'pass'   => $pass,
+        ];
+    }
+
+    /**
      * Validate a URL and verify all resolved IP addresses are globally routable public IPs.
+     *
+     * When `$viaProxy` is true, scheme/port/credentials/local-hostname/IP-literal and any locally
+     * resolved IPs are still strictly verified, while an empty local DNS result is allowed so
+     * GLPI's HTTP proxy can resolve external hostnames on isolated networks without direct DNS.
      *
      * @param callable(string): list<string>|null $dnsResolver Optional resolver override for unit tests.
      * @return array{ok: bool, url?: string, host?: string, port?: int, ip?: string, error?: string}
      */
-    public static function validateTargetUrl(string $rawUrl, ?callable $dnsResolver = null): array
+    public static function validateTargetUrl(string $rawUrl, ?callable $dnsResolver = null, bool $viaProxy = false): array
     {
         $url = trim($rawUrl);
         if ($url === '') {
@@ -98,7 +218,7 @@ final class WebsiteColorExtractor
             $ips = $dnsResolver !== null ? $dnsResolver($host) : self::resolveHostIps($host);
         }
 
-        if ($ips === []) {
+        if ($ips === [] && !$viaProxy) {
             return ['ok' => false, 'error' => "Could not resolve hostname: {$host}."];
         }
 
@@ -117,7 +237,7 @@ final class WebsiteColorExtractor
             'url'  => $url,
             'host' => $host,
             'port' => $port,
-            'ip'   => (string) $selectedIp,
+            'ip'   => (string) ($selectedIp ?? ''),
         ];
     }
 
@@ -669,9 +789,11 @@ final class WebsiteColorExtractor
     private static function fetchSafe(string $rawUrl, int $maxBytes): array
     {
         $currentUrl = $rawUrl;
+        $proxy = self::resolveProxyConfig();
+        $viaProxy = $proxy !== null;
 
         for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
-            $check = self::validateTargetUrl($currentUrl);
+            $check = self::validateTargetUrl($currentUrl, null, $viaProxy);
             if (!$check['ok']) {
                 return ['ok' => false, 'error' => $check['error'] ?? 'Blocked URL.'];
             }
@@ -679,9 +801,9 @@ final class WebsiteColorExtractor
             $targetUrl = (string) $check['url'];
             $host = (string) $check['host'];
             $port = (int) $check['port'];
-            $ip = (string) $check['ip'];
+            $ip = (string) ($check['ip'] ?? '');
 
-            $resp = self::httpGetOnce($targetUrl, $host, $port, $ip, $maxBytes);
+            $resp = self::httpGetOnce($targetUrl, $host, $port, $ip, $maxBytes, $proxy);
             if (!$resp['ok']) {
                 return ['ok' => false, 'error' => $resp['error'] ?? 'Failed to fetch URL.'];
             }
@@ -712,12 +834,18 @@ final class WebsiteColorExtractor
     }
 
     /**
-     * Perform a single non-redirecting HTTP GET pinned to the validated IP.
+     * Perform a single non-redirecting HTTP GET, pinning the validated IP directly or
+     * routing through GLPI's configured HTTP proxy.
      *
+     * @param array{scheme: 'http'|'https', host: string, port: int, user: string, pass: string}|null $proxy
      * @return array{ok: bool, status?: int, location?: string, body?: string, error?: string}
      */
-    private static function httpGetOnce(string $url, string $host, int $port, string $ip, int $maxBytes): array
+    private static function httpGetOnce(string $url, string $host, int $port, string $ip, int $maxBytes, ?array $proxy = null): array
     {
+        $userAgent = 'GLPI-AuroraThemes/'
+            . (defined('PLUGIN_AURORATHEMES_VERSION') ? (string) PLUGIN_AURORATHEMES_VERSION : '1.3')
+            . ' (brand color extractor)';
+
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
             if ($ch === false) {
@@ -726,21 +854,22 @@ final class WebsiteColorExtractor
 
             $body = '';
             $location = '';
-            $ipFormatted = str_contains($ip, ':') ? "[{$ip}]" : $ip;
 
-            curl_setopt_array($ch, [
+            $curlOpts = [
                 CURLOPT_RETURNTRANSFER => false,
                 CURLOPT_FOLLOWLOCATION => false,
                 CURLOPT_PROTOCOLS      => CURLPROTO_HTTP | CURLPROTO_HTTPS,
                 CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT,
                 CURLOPT_TIMEOUT        => self::TOTAL_TIMEOUT,
-                CURLOPT_USERAGENT      => 'GLPI-AuroraThemes/1.2 (brand color extractor)',
+                CURLOPT_USERAGENT      => $userAgent,
                 CURLOPT_ENCODING       => '',
                 CURLOPT_SSL_VERIFYPEER => true,
                 CURLOPT_SSL_VERIFYHOST => 2,
-                CURLOPT_RESOLVE        => ["{$host}:{$port}:{$ipFormatted}"],
                 CURLOPT_HEADERFUNCTION => static function ($ch, string $headerLine) use (&$location): int {
-                    if (stripos($headerLine, 'location:') === 0) {
+                    if (preg_match('#^HTTP/\S+\s+\d{3}#i', $headerLine) === 1) {
+                        // Reset per HTTP response block so proxy 200 CONNECT headers never bleed through.
+                        $location = '';
+                    } elseif (stripos($headerLine, 'location:') === 0) {
                         $location = trim(substr($headerLine, 9));
                     }
                     return strlen($headerLine);
@@ -753,7 +882,33 @@ final class WebsiteColorExtractor
                     $body .= substr($chunk, 0, $remaining);
                     return strlen($chunk);
                 },
-            ]);
+            ];
+
+            if ($proxy !== null) {
+                $proxyHostFormatted = str_contains($proxy['host'], ':') ? "[{$proxy['host']}]" : $proxy['host'];
+                if ($proxy['scheme'] === 'https') {
+                    $curlOpts[CURLOPT_PROXY] = 'https://' . $proxyHostFormatted;
+                    if (defined('CURLOPT_PROXY_SSL_VERIFYPEER')) {
+                        $curlOpts[CURLOPT_PROXY_SSL_VERIFYPEER] = true;
+                    }
+                    if (defined('CURLOPT_PROXY_SSL_VERIFYHOST')) {
+                        $curlOpts[CURLOPT_PROXY_SSL_VERIFYHOST] = 2;
+                    }
+                } else {
+                    $curlOpts[CURLOPT_PROXY] = $proxyHostFormatted;
+                    $curlOpts[CURLOPT_PROXYTYPE] = CURLPROXY_HTTP;
+                }
+                $curlOpts[CURLOPT_PROXYPORT] = $proxy['port'];
+                if ($proxy['user'] !== '') {
+                    $curlOpts[CURLOPT_PROXYUSERPWD] = $proxy['user'] . ':' . $proxy['pass'];
+                    $curlOpts[CURLOPT_PROXYAUTH] = CURLAUTH_ANY;
+                }
+            } elseif ($ip !== '') {
+                $ipFormatted = str_contains($ip, ':') ? "[{$ip}]" : $ip;
+                $curlOpts[CURLOPT_RESOLVE] = ["{$host}:{$port}:{$ipFormatted}"];
+            }
+
+            curl_setopt_array($ch, $curlOpts);
 
             $ok = curl_exec($ch);
             $errno = curl_errno($ch);
@@ -775,15 +930,29 @@ final class WebsiteColorExtractor
         }
 
         // Fallback to PHP streams when curl extension is unavailable.
+        $headerLines = "User-Agent: {$userAgent}\r\nAccept: text/html,text/css,*/*\r\n";
+        $httpCtx = [
+            'method'          => 'GET',
+            'timeout'         => self::TOTAL_TIMEOUT,
+            'follow_location' => 0,
+            'ignore_errors'   => true,
+        ];
+        if ($proxy !== null) {
+            $proxyHostFormatted = str_contains($proxy['host'], ':') ? "[{$proxy['host']}]" : $proxy['host'];
+            $proxyProto = $proxy['scheme'] === 'https' ? 'ssl' : 'tcp';
+            $httpCtx['proxy'] = "{$proxyProto}://{$proxyHostFormatted}:{$proxy['port']}";
+            if (strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'http') {
+                $httpCtx['request_fulluri'] = true;
+            }
+            if ($proxy['user'] !== '') {
+                $headerLines .= 'Proxy-Authorization: Basic ' . base64_encode($proxy['user'] . ':' . $proxy['pass']) . "\r\n";
+            }
+        }
+        $httpCtx['header'] = $headerLines;
+
         $ctx = stream_context_create([
-            'http' => [
-                'method'           => 'GET',
-                'timeout'          => self::TOTAL_TIMEOUT,
-                'follow_location'  => 0,
-                'ignore_errors'    => true,
-                'header'           => "User-Agent: GLPI-AuroraThemes/1.2\r\nAccept: text/html,text/css,*/*\r\n",
-            ],
-            'ssl' => [
+            'http' => $httpCtx,
+            'ssl'  => [
                 'verify_peer'      => true,
                 'verify_peer_name' => true,
             ],
@@ -807,6 +976,7 @@ final class WebsiteColorExtractor
             }
             if (preg_match('#^HTTP/\S+\s+(\d{3})#i', $h, $m) === 1) {
                 $status = (int) $m[1];
+                $location = '';
             } elseif (stripos($h, 'location:') === 0) {
                 $location = trim(substr($h, 9));
             }

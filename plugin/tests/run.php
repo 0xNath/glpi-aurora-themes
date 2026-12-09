@@ -415,8 +415,8 @@ foreach ($phpFiles as $phpFile) {
     );
     if (str_contains($src, '::getWebDir(')) {
         assertTrue(
-            str_contains($src, "method_exists(\\Plugin::class, 'getWebDir')") || str_contains($src, "method_exists(Plugin::class, 'getWebDir')"),
-            "{$rel} must guard Plugin::getWebDir() with method_exists for GLPI 12 compatibility"
+            false,
+            "{$rel} must not call Plugin::getWebDir() (removed in GLPI 12 and broken on GLPI 11 for out-of-tree GLPI_MARKETPLACE_DIR such as /var/lib/GLPI/marketplace)"
         );
     }
 }
@@ -1002,6 +1002,153 @@ $darkCompany = $parseHexVars($darkScss);
 foreach (['--tblr-success', '--tblr-info', '--tblr-warning', '--tblr-danger'] as $token) {
     $ratio = $wcagRatio($darkCompany[$token] ?? '#000000', $darkCompany['--tblr-dark'] ?? '#ffffff');
     assertTrue($ratio >= 4.5, "company-dark: {$token} vs --tblr-dark must be >= 4.5:1 (got " . round($ratio, 2) . ')');
+}
+
+// 17. Out-of-tree marketplace POST URLs, GLPI 11 XHR headers, and GLPI HTTP proxy in WebsiteColorExtractor
+$prevCfgGlpi = $GLOBALS['CFG_GLPI'] ?? null;
+$GLOBALS['CFG_GLPI'] = ['root_doc' => ''];
+assertSame('/plugins/aurorathemes', Settings::pluginWebDir(), 'pluginWebDir with empty root_doc must return /plugins/aurorathemes');
+$GLOBALS['CFG_GLPI'] = ['root_doc' => '/'];
+assertSame('/plugins/aurorathemes', Settings::pluginWebDir(), 'pluginWebDir with slash root_doc must return /plugins/aurorathemes');
+$GLOBALS['CFG_GLPI'] = ['root_doc' => '/glpi'];
+assertSame('/glpi/plugins/aurorathemes', Settings::pluginWebDir(), 'pluginWebDir with /glpi root_doc must return /glpi/plugins/aurorathemes');
+$GLOBALS['CFG_GLPI'] = ['root_doc' => '/glpi/'];
+assertSame('/glpi/plugins/aurorathemes', Settings::pluginWebDir(), 'pluginWebDir with trailing slash root_doc must normalize cleanly');
+assertTrue(
+    !str_contains(Settings::pluginWebDir(), '/marketplace/'),
+    'pluginWebDir must always use canonical /plugins/aurorathemes URL, never /marketplace/ or filesystem paths'
+);
+$GLOBALS['CFG_GLPI'] = $prevCfgGlpi;
+
+foreach (['aurora-config.js', 'aurora-switcher.js', 'aurora-list-sort.js'] as $ajaxJsFile) {
+    $ajaxJsSrc = (string) file_get_contents(dirname(__DIR__) . '/public/' . $ajaxJsFile);
+    assertTrue(
+        str_contains($ajaxJsSrc, "'X-Requested-With': 'XMLHttpRequest'")
+        && str_contains($ajaxJsSrc, "headers['X-Glpi-Csrf-Token']"),
+        "{$ajaxJsFile} must send X-Requested-With: XMLHttpRequest and X-Glpi-Csrf-Token on AJAX POST requests"
+    );
+}
+
+$proxyDecryptor = static fn(string $val): string => str_starts_with($val, 'ENC:') ? substr($val, 4) : $val;
+
+assertSame(
+    null,
+    WebsiteColorExtractor::resolveProxyConfig([]),
+    'resolveProxyConfig returns null when proxy_name is absent'
+);
+assertSame(
+    null,
+    WebsiteColorExtractor::resolveProxyConfig(['proxy_name' => '   ']),
+    'resolveProxyConfig returns null when proxy_name is empty'
+);
+assertSame(
+    [
+        'scheme' => 'http',
+        'host'   => 'proxy.corp.local',
+        'port'   => 8080,
+        'user'   => '',
+        'pass'   => '',
+    ],
+    WebsiteColorExtractor::resolveProxyConfig(['proxy_name' => 'proxy.corp.local']),
+    'resolveProxyConfig defaults port to 8080 when proxy_port is unset'
+);
+assertSame(
+    [
+        'scheme' => 'http',
+        'host'   => 'proxy.corp.local',
+        'port'   => 3128,
+        'user'   => 'svc_glpi',
+        'pass'   => 'secret',
+    ],
+    WebsiteColorExtractor::resolveProxyConfig([
+        'proxy_name'   => 'proxy.corp.local',
+        'proxy_port'   => '3128',
+        'proxy_user'   => 'svc_glpi',
+        'proxy_passwd' => 'ENC:secret',
+    ], $proxyDecryptor),
+    'resolveProxyConfig extracts explicit port, user, and decrypted password'
+);
+assertSame(
+    [
+        'scheme' => 'http',
+        'host'   => 'proxy.corp',
+        'port'   => 3129,
+        'user'   => '',
+        'pass'   => '',
+    ],
+    WebsiteColorExtractor::resolveProxyConfig(['proxy_name' => 'http://proxy.corp:3129', 'proxy_port' => '']),
+    'resolveProxyConfig parses http:// scheme and embedded port when proxy_port is empty'
+);
+assertSame(
+    [
+        'scheme' => 'https',
+        'host'   => 'proxy.corp',
+        'port'   => 8443,
+        'user'   => '',
+        'pass'   => '',
+    ],
+    WebsiteColorExtractor::resolveProxyConfig(['proxy_name' => 'https://proxy.corp:8443']),
+    'resolveProxyConfig supports https:// proxy URLs'
+);
+assertSame(
+    [
+        'scheme' => 'http',
+        'host'   => '2001:db8::1',
+        'port'   => 3128,
+        'user'   => '',
+        'pass'   => '',
+    ],
+    WebsiteColorExtractor::resolveProxyConfig(['proxy_name' => '[2001:db8::1]', 'proxy_port' => 3128]),
+    'resolveProxyConfig normalizes bracketed IPv6 proxy host'
+);
+assertSame(
+    null,
+    WebsiteColorExtractor::resolveProxyConfig(['proxy_name' => 'file:///etc/passwd']),
+    'resolveProxyConfig rejects unsupported proxy schemes'
+);
+assertSame(
+    null,
+    WebsiteColorExtractor::resolveProxyConfig(['proxy_name' => "proxy.corp\r\nX-Injected: 1"]),
+    'resolveProxyConfig rejects control characters / CRLF in proxy_name'
+);
+assertSame(
+    null,
+    WebsiteColorExtractor::resolveProxyConfig([
+        'proxy_name'       => 'proxy.corp',
+        'proxy_exclusions' => [WebsiteColorExtractor::class],
+    ]),
+    'resolveProxyConfig respects GLPI proxy_exclusions'
+);
+
+$emptyDns = static fn(string $host): array => [];
+$privateDns = static fn(string $host): array => ['10.0.0.5'];
+assertTrue(
+    !WebsiteColorExtractor::validateTargetUrl('https://example.com', $emptyDns, false)['ok'],
+    'Direct mode without DNS resolution must fail cleanly'
+);
+$proxiedCheck = WebsiteColorExtractor::validateTargetUrl('https://example.com', $emptyDns, true);
+assertTrue(
+    $proxiedCheck['ok'] && ($proxiedCheck['ip'] ?? null) === '',
+    'Proxy mode allows corporate proxy to resolve public hostnames when local DNS is unavailable'
+);
+assertTrue(
+    !WebsiteColorExtractor::validateTargetUrl('https://internal.corp', $privateDns, true)['ok'],
+    'Proxy mode still blocks hostnames that locally resolve to private IPs'
+);
+foreach ([
+    'http://127.0.0.1/',
+    'http://169.254.169.254/latest/meta-data/',
+    'http://10.0.0.5/',
+    'http://[::1]/',
+    'http://localhost/',
+    'https://intranet.local/',
+    'https://example.com:8443/',
+    'https://user:pass@example.com/',
+] as $blockedInProxyMode) {
+    assertTrue(
+        !WebsiteColorExtractor::validateTargetUrl($blockedInProxyMode, $emptyDns, true)['ok'],
+        "Proxy mode SSRF check must still block {$blockedInProxyMode}"
+    );
 }
 
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";

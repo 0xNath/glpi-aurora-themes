@@ -1147,18 +1147,25 @@ final class Settings
 
     /**
      * Web-relative base URL for Aurora Themes assets and endpoints (GLPI 11 & 12 safe).
-     * Plugin::getWebDir() was removed in GLPI 12, so fall back to $CFG_GLPI['root_doc'].
+     *
+     * In both GLPI 11 and GLPI 12, RequestRouterTrait routes `/plugins/aurorathemes/*`
+     * across all `GLPI_PLUGINS_DIRECTORIES` (including out-of-tree marketplace directories
+     * such as `/var/lib/GLPI/marketplace`). By contrast, GLPI's legacy web-dir helper was
+     * removed in GLPI 12 and breaks on GLPI 11 when `GLPI_MARKETPLACE_DIR` lies outside
+     * `GLPI_ROOT` or when `$full = false` omits `$CFG_GLPI['root_doc']`.
      */
-    public static function pluginWebDir(): string
+    public static function pluginWebDir(?string $rootDocOverride = null): string
     {
-        if (class_exists(\Plugin::class) && method_exists(\Plugin::class, 'getWebDir')) {
-            return rtrim((string) \Plugin::getWebDir('aurorathemes', false), '/');
+        if ($rootDocOverride !== null) {
+            $rawRootDoc = $rootDocOverride;
+        } else {
+            global $CFG_GLPI;
+            $rawRootDoc = is_array($CFG_GLPI ?? null) && is_string($CFG_GLPI['root_doc'] ?? null)
+                ? $CFG_GLPI['root_doc']
+                : '';
         }
 
-        global $CFG_GLPI;
-        $rootDoc = is_array($CFG_GLPI ?? null) && is_string($CFG_GLPI['root_doc'] ?? null)
-            ? rtrim($CFG_GLPI['root_doc'], '/')
-            : '';
+        $rootDoc = rtrim(trim($rawRootDoc), '/');
 
         return $rootDoc . '/plugins/aurorathemes';
     }

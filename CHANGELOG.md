@@ -38,6 +38,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   links >= 4.5:1).
 
 ### Fixed
+- **Quick-switcher placement in GLPI's user dropdown menu** (`public/aurora-switcher.js`,
+  `public/aurora-switcher.css`): moved the Aurora Themes trigger out of the narrow topbar
+  `.btn-group` (where it clipped beside the user avatar) directly into GLPI's user menu
+  dropdown (`[data-testid="user-menu-dropdown"]` / `.user-menu .dropdown-menu`) right below
+  the language selector, opening its panel cleanly to the left (and inline on mobile) like
+  GLPI's native profile switcher.
 - **Horizontal topbar & multi-column GLPI dropdown menu sorting** (`public/aurora-list-sort.js`):
   now sorts GLPI 11 & 12's main navigation (`ul.navbar-nav[id^="menu_"]`) in both horizontal
   and vertical layouts, distributes submenu links cleanly across `.dropdown-menu-columns >

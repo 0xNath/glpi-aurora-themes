@@ -164,6 +164,22 @@ final class PaletteRegistry
     }
 
     /**
+     * Return true when the given palette ID belongs to Aurora Themes (current, legacy, or
+     * any `aurora-*` palette). Built-in GLPI themes such as `auror` / `auror_dark` return false.
+     */
+    public static function isAuroraPalette(string $id): bool
+    {
+        $trimmed = trim($id);
+        if ($trimmed === '') {
+            return false;
+        }
+
+        return array_key_exists($trimmed, self::all())
+            || array_key_exists($trimmed, self::LEGACY_ID_MAP)
+            || str_starts_with($trimmed, 'aurora-');
+    }
+
+    /**
      * Validate a palette identifier. An empty string represents resetting to the profile/GLPI default.
      */
     public static function isValid(string $id, bool $allowEmpty = false): bool

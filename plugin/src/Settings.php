@@ -49,14 +49,15 @@ final class Settings
         'company_secondary'      => '#6366f1',
         'company_sidebar_bg'     => '#111827',
         'company_sidebar_fg'     => '#f3f4f6',
-        'global_default_palette' => '',
-        'profile_rules'          => '{}',
-        'entity_rules'           => '{}',
-        'list_sort_enabled'      => '0',
-        'default_list_sort'      => 'default',
-        'list_sort_menus'        => '1',
-        'list_sort_cards'        => '1',
-        'list_sort_tables'       => '1',
+        'global_default_palette'     => '',
+        'profile_rules'              => '{}',
+        'entity_rules'               => '{}',
+        'list_sort_enabled'          => '0',
+        'default_list_sort'          => 'default',
+        'list_sort_menus'            => '1',
+        'list_sort_cards'            => '1',
+        'list_sort_tables'           => '1',
+        'last_native_global_palette' => '',
     ];
 
     /** @var array<string, string>|null */
@@ -566,6 +567,292 @@ final class Settings
                 'cards'  => $effectiveEnabled && $globalCards && $userCards,
                 'tables' => $effectiveEnabled && $globalTables && $userTables,
             ],
+        ];
+    }
+
+    /**
+     * Validate and sanitize a native (non-Aurora) GLPI palette key.
+     * Returns '' when empty, invalid, or an Aurora palette.
+     */
+    public static function normalizeNativePalette(string $palette): string
+    {
+        $trimmed = trim($palette);
+        if ($trimmed === '' || PaletteRegistry::isAuroraPalette($trimmed)) {
+            return '';
+        }
+        if (preg_match('/^[a-zA-Z0-9_-]{1,20}$/', $trimmed) !== 1) {
+            return '';
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * Pure state transition deciding what native GLPI palette to remember for a user
+     * (or global GLPI config) when their palette changes from $oldPalette to $newPalette.
+     */
+    public static function computeNextNativePalette(
+        string $currentSaved,
+        string $oldPalette,
+        string $newPalette
+    ): string {
+        $safeSaved = self::normalizeNativePalette($currentSaved);
+        $oldTrimmed = trim($oldPalette);
+        $newTrimmed = trim($newPalette);
+
+        // User explicitly switched to a native GLPI palette -> remember this new native choice.
+        if ($newTrimmed !== '' && !PaletteRegistry::isAuroraPalette($newTrimmed)) {
+            return self::normalizeNativePalette($newTrimmed);
+        }
+
+        // User switched into an Aurora palette -> capture their previous native palette (if any).
+        if (PaletteRegistry::isAuroraPalette($newTrimmed)) {
+            if (!PaletteRegistry::isAuroraPalette($oldTrimmed)) {
+                return self::normalizeNativePalette($oldTrimmed);
+            }
+            return $safeSaved;
+        }
+
+        // $newTrimmed === '': user cleared palette override to GLPI / profile default.
+        // If they cleared from a native palette, remember '' (GLPI default); if clearing
+        // from an Aurora palette (e.g. "Profile default"), preserve the earlier native backup.
+        return PaletteRegistry::isAuroraPalette($oldTrimmed) ? $safeSaved : '';
+    }
+
+    /**
+     * Pure restore decision used during plugin uninstall.
+     *
+     * Returns null when the user's current DB palette is NOT an Aurora palette (do not touch it).
+     * Otherwise returns ['palette' => ?string] where null restores GLPI's default inheritance.
+     *
+     * @return array{palette: ?string}|null
+     */
+    public static function computeRestoredPalette(string $currentDbPalette, string $savedNativePalette): ?array
+    {
+        if (!PaletteRegistry::isAuroraPalette($currentDbPalette)) {
+            return null;
+        }
+
+        $safeNative = self::normalizeNativePalette($savedNativePalette);
+        return ['palette' => $safeNative !== '' ? $safeNative : null];
+    }
+
+    /**
+     * Read a GLPI user's last remembered native GLPI palette (`context = 'plugin:aurorathemes:user'`, `name = 'p_<id>'`).
+     */
+    public static function userLastNativePalette(int $userId): string
+    {
+        if ($userId <= 0 || !class_exists(\Config::class)) {
+            return '';
+        }
+
+        try {
+            $key = 'p_' . $userId;
+            $stored = \Config::getConfigurationValues(self::USER_CONTEXT, [$key]);
+            if (array_key_exists($key, $stored) && is_string($stored[$key])) {
+                return self::normalizeNativePalette($stored[$key]);
+            }
+        } catch (\Throwable) {
+            // Fail open.
+        }
+
+        return '';
+    }
+
+    /**
+     * Persist a GLPI user's last remembered native GLPI palette.
+     */
+    public static function saveUserLastNativePalette(int $userId, string $palette): bool
+    {
+        if ($userId <= 0 || !class_exists(\Config::class)) {
+            return false;
+        }
+
+        try {
+            $safe = self::normalizeNativePalette($palette);
+            \Config::setConfigurationValues(self::USER_CONTEXT, ['p_' . $userId => $safe]);
+            return true;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Update a user's remembered native GLPI palette across a palette transition.
+     */
+    public static function recordUserPaletteTransition(int $userId, string $oldPalette, string $newPalette): void
+    {
+        if ($userId <= 0) {
+            return;
+        }
+
+        $currentSaved = self::userLastNativePalette($userId);
+        $nextSaved = self::computeNextNativePalette($currentSaved, $oldPalette, $newPalette);
+        if ($nextSaved !== $currentSaved) {
+            self::saveUserLastNativePalette($userId, $nextSaved);
+        }
+    }
+
+    /**
+     * Update GLPI's remembered global native palette across a core/palette transition.
+     */
+    public static function recordGlobalPaletteTransition(string $oldPalette, string $newPalette): void
+    {
+        if (!class_exists(\Config::class)) {
+            return;
+        }
+
+        try {
+            $currentSaved = self::normalizeNativePalette(self::get('last_native_global_palette'));
+            $nextSaved = self::computeNextNativePalette($currentSaved, $oldPalette, $newPalette);
+            if ($nextSaved !== $currentSaved) {
+                \Config::setConfigurationValues(self::CONTEXT, ['last_native_global_palette' => $nextSaved]);
+                self::reset();
+            }
+        } catch (\Throwable) {
+            // Fail open.
+        }
+    }
+
+    /**
+     * Snapshot existing native GLPI palettes (per user and global core/palette) on plugin install
+     * so uninstalling Aurora Themes restores each user's previous native theme seamlessly.
+     */
+    public static function snapshotExistingNativePalettes(): void
+    {
+        global $CFG_GLPI, $DB;
+
+        try {
+            if (class_exists(\Config::class)) {
+                $globalPalette = is_array($CFG_GLPI ?? null) && is_string($CFG_GLPI['palette'] ?? null)
+                    ? $CFG_GLPI['palette']
+                    : '';
+                if ($globalPalette === '') {
+                    $coreCfg = \Config::getConfigurationValues('core', ['palette']);
+                    $globalPalette = is_string($coreCfg['palette'] ?? null) ? $coreCfg['palette'] : '';
+                }
+                $safeGlobal = self::normalizeNativePalette($globalPalette);
+                if ($safeGlobal !== '') {
+                    \Config::setConfigurationValues(self::CONTEXT, ['last_native_global_palette' => $safeGlobal]);
+                    self::reset();
+                }
+            }
+
+            if (isset($DB) && method_exists($DB, 'request') && class_exists(\Config::class)) {
+                $iterator = $DB->request([
+                    'SELECT' => ['id', 'palette'],
+                    'FROM'   => 'glpi_users',
+                    'WHERE'  => [
+                        'NOT' => ['palette' => null],
+                    ],
+                ]);
+                $toStore = [];
+                foreach ($iterator as $row) {
+                    $uid = (int) ($row['id'] ?? 0);
+                    $pal = is_string($row['palette'] ?? null) ? $row['palette'] : '';
+                    $safe = self::normalizeNativePalette($pal);
+                    if ($uid > 0 && $safe !== '') {
+                        $toStore['p_' . $uid] = $safe;
+                    }
+                }
+                if ($toStore !== []) {
+                    \Config::setConfigurationValues(self::USER_CONTEXT, $toStore);
+                }
+            }
+        } catch (\Throwable) {
+            // Fail open: never block plugin installation.
+        }
+    }
+
+    /**
+     * Restore every user's last native GLPI theme (and global core/palette + active session)
+     * when Aurora Themes is uninstalled.
+     *
+     * @return array{users_restored: int, global_restored: bool}
+     */
+    public static function restoreNativePalettesOnUninstall(): array
+    {
+        global $CFG_GLPI, $DB;
+
+        $usersRestored = 0;
+        $globalRestored = false;
+        $restoredGlobalPalette = '';
+
+        try {
+            // 1. Restore global core/palette if it currently points to an Aurora palette.
+            if (class_exists(\Config::class)) {
+                $coreCfg = \Config::getConfigurationValues('core', ['palette']);
+                $currentGlobal = is_string($coreCfg['palette'] ?? null) ? trim($coreCfg['palette']) : '';
+                $savedGlobal = self::normalizeNativePalette(self::get('last_native_global_palette'));
+
+                if (PaletteRegistry::isAuroraPalette($currentGlobal)) {
+                    $restoredGlobalPalette = $savedGlobal !== '' ? $savedGlobal : 'auror';
+                    \Config::setConfigurationValues('core', ['palette' => $restoredGlobalPalette]);
+                    if (is_array($CFG_GLPI ?? null)) {
+                        $CFG_GLPI['palette'] = $restoredGlobalPalette;
+                    }
+                    $globalRestored = true;
+                } else {
+                    $restoredGlobalPalette = $currentGlobal !== '' ? $currentGlobal : 'auror';
+                }
+            }
+
+            // 2. Load all remembered per-user native palettes in one query.
+            $savedByUser = [];
+            if (class_exists(\Config::class)) {
+                $allUserCfg = \Config::getConfigurationValues(self::USER_CONTEXT);
+                foreach ($allUserCfg as $key => $val) {
+                    if (is_string($key) && str_starts_with($key, 'p_') && is_string($val)) {
+                        $uid = (int) substr($key, 2);
+                        if ($uid > 0) {
+                            $savedByUser[$uid] = self::normalizeNativePalette($val);
+                        }
+                    }
+                }
+            }
+
+            // 3. Restore every glpi_users row currently pointing to an Aurora palette.
+            $restoredPerUser = [];
+            if (isset($DB) && method_exists($DB, 'request') && method_exists($DB, 'update')) {
+                $iterator = $DB->request([
+                    'SELECT' => ['id', 'palette'],
+                    'FROM'   => 'glpi_users',
+                    'WHERE'  => [
+                        'palette' => ['LIKE', 'aurora-%'],
+                    ],
+                ]);
+                foreach ($iterator as $row) {
+                    $uid = (int) ($row['id'] ?? 0);
+                    $cur = is_string($row['palette'] ?? null) ? $row['palette'] : '';
+                    if ($uid <= 0) {
+                        continue;
+                    }
+                    $decision = self::computeRestoredPalette($cur, $savedByUser[$uid] ?? '');
+                    if ($decision === null) {
+                        continue;
+                    }
+                    $DB->update('glpi_users', ['palette' => $decision['palette']], ['id' => $uid]);
+                    $restoredPerUser[$uid] = $decision['palette'] ?? '';
+                    $usersRestored++;
+                }
+            }
+
+            // 4. Immediately update the active web session if it currently holds an Aurora palette.
+            $sessionPalette = is_string($_SESSION['glpipalette'] ?? null) ? $_SESSION['glpipalette'] : '';
+            if (PaletteRegistry::isAuroraPalette($sessionPalette)) {
+                $loginUid = class_exists(\Session::class) ? (int) \Session::getLoginUserID() : 0;
+                $userRestored = $restoredPerUser[$loginUid] ?? ($savedByUser[$loginUid] ?? '');
+                $_SESSION['glpipalette'] = $userRestored !== ''
+                    ? $userRestored
+                    : ($restoredGlobalPalette !== '' ? $restoredGlobalPalette : 'auror');
+            }
+        } catch (\Throwable) {
+            // Fail open: never block plugin uninstallation.
+        }
+
+        return [
+            'users_restored'  => $usersRestored,
+            'global_restored' => $globalRestored,
         ];
     }
 

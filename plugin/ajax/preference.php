@@ -91,6 +91,9 @@ if (!PaletteRegistry::isValid($palette, true)) {
     return;
 }
 
+$previousPalette = Settings::userExplicitPalette($uid);
+Settings::recordUserPaletteTransition($uid, $previousPalette, $palette);
+
 $user = new \User();
 $updated = $user->update([
     'id'      => $uid,

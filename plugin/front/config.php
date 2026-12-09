@@ -192,8 +192,17 @@ echo '<div class="card mb-4">';
 echo '<div class="card-header"><h2 class="card-title h3 mb-0">Aesthetic List Sorting (Client-Side)</h2></div>';
 echo '<div class="card-body">';
 echo '<p class="text-secondary mb-3">Purely visual client-side ordering for GLPI menus, card grids, and non-form list tables. ';
-echo 'Never alters GLPI forms, pagination, or server data. Every user can choose their own preference in the topbar quick-switcher.</p>';
+echo 'Never alters GLPI forms, pagination, or server data. Disabled by default in both global and user settings; once enabled here, each user can opt in under <em>My Settings &rarr; Aurora Themes</em>.</p>';
 echo '<input type="hidden" name="list_sort_submitted" value="1">';
+
+echo '<div class="mb-3">';
+echo '<label class="form-check form-switch">';
+echo '<input class="form-check-input" type="checkbox" id="aurora-list-sort-enabled" name="list_sort_enabled" value="1"'
+    . ($config['list_sort_enabled'] ? ' checked' : '') . '>';
+echo '<span class="form-check-label fw-semibold">Enable aesthetic list sorting globally</span>';
+echo '</label>';
+echo '<div class="form-hint">Off by default. Users still keep sorting disabled individually until they turn it on in their own preferences.</div>';
+echo '</div>';
 
 echo '<div class="row g-3 align-items-end">';
 echo '<div class="col-md-5">';

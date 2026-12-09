@@ -17,6 +17,7 @@ namespace GlpiPlugin\Aurorathemes;
 final class Settings
 {
     public const CONTEXT = 'plugin:aurorathemes';
+    public const USER_CONTEXT = 'plugin:aurorathemes:user';
 
     /** @var array<string, string> */
     public const LIST_SORT_MODES = [
@@ -25,6 +26,19 @@ final class Settings
         'alpha_desc'    => 'Reverse (Z -> A)',
         'most_used'     => 'Most used first',
         'recently_used' => 'Recently used first',
+    ];
+
+    /**
+     * Per-user list sorting defaults: disabled by default so users must opt in.
+     *
+     * @var array{enabled: bool, mode: string, menus: bool, cards: bool, tables: bool}
+     */
+    public const USER_LIST_SORT_DEFAULTS = [
+        'enabled' => false,
+        'mode'    => '',
+        'menus'   => true,
+        'cards'   => true,
+        'tables'  => true,
     ];
 
     /** @var array<string, string> */
@@ -38,6 +52,7 @@ final class Settings
         'global_default_palette' => '',
         'profile_rules'          => '{}',
         'entity_rules'           => '{}',
+        'list_sort_enabled'      => '0',
         'default_list_sort'      => 'default',
         'list_sort_menus'        => '1',
         'list_sort_cards'        => '1',
@@ -138,6 +153,7 @@ final class Settings
             'global_default_palette' => $globalDefault,
             'profile_rules'          => self::decodeProfileRules($raw['profile_rules']),
             'entity_rules'           => self::decodeEntityRules($raw['entity_rules']),
+            'list_sort_enabled'      => $raw['list_sort_enabled'] === '1',
             'default_list_sort'      => $defaultListSort,
             'list_sort_menus'        => $raw['list_sort_menus'] !== '0',
             'list_sort_cards'        => $raw['list_sort_cards'] !== '0',
@@ -403,6 +419,154 @@ final class Settings
         }
 
         return $chain;
+    }
+
+    /**
+     * Decode a stored per-user list sorting JSON payload into a normalized array.
+     *
+     * @return array{enabled: bool, mode: string, menus: bool, cards: bool, tables: bool}
+     */
+    public static function decodeUserListSort(?string $json): array
+    {
+        $out = self::USER_LIST_SORT_DEFAULTS;
+        if (!is_string($json) || trim($json) === '') {
+            return $out;
+        }
+        $decoded = json_decode($json, true);
+        if (!is_array($decoded)) {
+            return $out;
+        }
+
+        $mode = is_string($decoded['mode'] ?? null) ? trim($decoded['mode']) : '';
+        if ($mode !== '' && !array_key_exists($mode, self::LIST_SORT_MODES)) {
+            $mode = '';
+        }
+
+        return [
+            'enabled' => !empty($decoded['enabled']),
+            'mode'    => $mode,
+            'menus'   => array_key_exists('menus', $decoded) ? (bool) $decoded['menus'] : true,
+            'cards'   => array_key_exists('cards', $decoded) ? (bool) $decoded['cards'] : true,
+            'tables'  => array_key_exists('tables', $decoded) ? (bool) $decoded['tables'] : true,
+        ];
+    }
+
+    /**
+     * Read a GLPI user's personal list sorting preference from glpi_configs
+     * (`context = 'plugin:aurorathemes:user'`, `name = 'u_<id>'`).
+     *
+     * @return array{enabled: bool, mode: string, menus: bool, cards: bool, tables: bool}
+     */
+    public static function userListSort(int $userId): array
+    {
+        if ($userId <= 0 || !class_exists(\Config::class)) {
+            return self::USER_LIST_SORT_DEFAULTS;
+        }
+
+        try {
+            $key = 'u_' . $userId;
+            $stored = \Config::getConfigurationValues(self::USER_CONTEXT, [$key]);
+            if (array_key_exists($key, $stored) && is_string($stored[$key])) {
+                return self::decodeUserListSort($stored[$key]);
+            }
+        } catch (\Throwable) {
+            // Fail open: disabled by default.
+        }
+
+        return self::USER_LIST_SORT_DEFAULTS;
+    }
+
+    /**
+     * Persist a GLPI user's personal list sorting preference.
+     *
+     * @param array{enabled: bool, mode: string, menus: bool, cards: bool, tables: bool} $pref
+     */
+    public static function saveUserListSort(int $userId, array $pref): bool
+    {
+        if ($userId <= 0 || !class_exists(\Config::class)) {
+            return false;
+        }
+
+        $mode = is_string($pref['mode'] ?? null) ? trim($pref['mode']) : '';
+        if ($mode !== '' && !array_key_exists($mode, self::LIST_SORT_MODES)) {
+            $mode = '';
+        }
+
+        $normalized = [
+            'enabled' => !empty($pref['enabled']),
+            'mode'    => $mode,
+            'menus'   => !empty($pref['menus']),
+            'cards'   => !empty($pref['cards']),
+            'tables'  => !empty($pref['tables']),
+        ];
+
+        $encoded = json_encode($normalized, JSON_UNESCAPED_SLASHES);
+        if (!is_string($encoded)) {
+            return false;
+        }
+
+        \Config::setConfigurationValues(self::USER_CONTEXT, ['u_' . $userId => $encoded]);
+        return true;
+    }
+
+    /**
+     * Resolve effective client-side list sorting configuration by combining global
+     * admin settings and the user's personal preference.
+     *
+     * Both general config and user preference default to disabled; sorting is active
+     * only when enabled in general config AND enabled in the user's preference.
+     *
+     * @param array<string, mixed> $config
+     * @param array<string, mixed> $userPref
+     * @return array{
+     *     enabled: bool,
+     *     globalEnabled: bool,
+     *     userEnabled: bool,
+     *     mode: string,
+     *     defaultMode: string,
+     *     scopes: array{menus: bool, cards: bool, tables: bool}
+     * }
+     */
+    public static function resolveListSort(array $config, array $userPref): array
+    {
+        $globalEnabled = !empty($config['list_sort_enabled']);
+        $userEnabled = !empty($userPref['enabled']);
+        $effectiveEnabled = $globalEnabled && $userEnabled;
+
+        $globalMode = is_string($config['default_list_sort'] ?? null)
+            && array_key_exists($config['default_list_sort'], self::LIST_SORT_MODES)
+            ? $config['default_list_sort']
+            : 'default';
+
+        $userMode = is_string($userPref['mode'] ?? null) ? trim($userPref['mode']) : '';
+        if ($userMode !== '' && !array_key_exists($userMode, self::LIST_SORT_MODES)) {
+            $userMode = '';
+        }
+
+        $effectiveMode = $effectiveEnabled
+            ? ($userMode !== '' ? $userMode : $globalMode)
+            : 'default';
+
+        $globalMenus = array_key_exists('list_sort_menus', $config) ? (bool) $config['list_sort_menus'] : true;
+        $globalCards = array_key_exists('list_sort_cards', $config) ? (bool) $config['list_sort_cards'] : true;
+        $globalTables = array_key_exists('list_sort_tables', $config) ? (bool) $config['list_sort_tables'] : true;
+
+        $userMenus = array_key_exists('menus', $userPref) ? (bool) $userPref['menus'] : true;
+        $userCards = array_key_exists('cards', $userPref) ? (bool) $userPref['cards'] : true;
+        $userTables = array_key_exists('tables', $userPref) ? (bool) $userPref['tables'] : true;
+
+        return [
+            'enabled'       => $effectiveEnabled,
+            'globalEnabled' => $globalEnabled,
+            'userEnabled'   => $userEnabled,
+            'mode'          => $effectiveMode,
+            'defaultMode'   => $globalMode,
+            'scopes'        => [
+                'menus'  => $effectiveEnabled && $globalMenus && $userMenus,
+                'cards'  => $effectiveEnabled && $globalCards && $userCards,
+                'tables' => $effectiveEnabled && $globalTables && $userTables,
+            ],
+        ];
     }
 
     /**

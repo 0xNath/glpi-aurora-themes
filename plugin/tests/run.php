@@ -539,10 +539,87 @@ assertSame([], $sortOk['errors'], 'Valid list sorting config must pass');
 assertSame('most_used', $sortOk['values']['default_list_sort'], 'Valid default_list_sort must be stored');
 assertSame('1', $sortOk['values']['list_sort_menus'], 'Checked menus scope must store 1');
 assertSame('0', $sortOk['values']['list_sort_tables'], 'Unchecked tables scope must store 0');
+assertSame('0', $sortOk['values']['list_sort_enabled'], 'Unchecked list_sort_enabled must default to 0 (disabled)');
+
+$sortEnabledOk = ConfigForm::validate($sortValidPost + ['list_sort_enabled' => '1'], [1, 4]);
+assertSame([], $sortEnabledOk['errors'], 'Valid global config with list_sort_enabled=1 must pass');
+assertSame('1', $sortEnabledOk['values']['list_sort_enabled'], 'Checked list_sort_enabled must store 1');
 
 $sortBadPost = $validPost + ['default_list_sort' => 'sql_injection'];
 $sortBad = ConfigForm::validate($sortBadPost, [1, 4]);
 assertTrue(count($sortBad['errors']) >= 1, 'Unknown default_list_sort must be rejected');
+
+// 11b. Per-user list sorting preferences (disabled by default in both general & user config)
+assertSame('0', Settings::DEFAULTS['list_sort_enabled'], 'General config must disable list sorting by default');
+assertSame(false, Settings::USER_LIST_SORT_DEFAULTS['enabled'], 'User config must disable list sorting by default');
+
+$defaultResolved = Settings::resolveListSort(Settings::structured(), Settings::USER_LIST_SORT_DEFAULTS);
+assertSame(false, $defaultResolved['enabled'], 'Sorting must be disabled by default when both general and user config are untouched');
+assertSame('default', $defaultResolved['mode'], 'Effective mode must be default when disabled');
+assertSame(false, $defaultResolved['scopes']['menus'], 'Menus scope must be inactive when sorting is disabled');
+assertSame(false, $defaultResolved['scopes']['cards'], 'Cards scope must be inactive when sorting is disabled');
+assertSame(false, $defaultResolved['scopes']['tables'], 'Tables scope must be inactive when sorting is disabled');
+
+$globalOnConfig = array_merge(Settings::structured(), [
+    'list_sort_enabled' => true,
+    'default_list_sort' => 'most_used',
+    'list_sort_menus'   => true,
+    'list_sort_cards'   => true,
+    'list_sort_tables'  => false,
+]);
+$onlyGlobalOn = Settings::resolveListSort($globalOnConfig, Settings::USER_LIST_SORT_DEFAULTS);
+assertSame(false, $onlyGlobalOn['enabled'], 'Enabling general config alone must keep sorting disabled for users who have not opted in');
+assertSame('default', $onlyGlobalOn['mode'], 'User with disabled preference must stay in GLPI default mode');
+
+$onlyUserOn = Settings::resolveListSort(Settings::structured(), [
+    'enabled' => true,
+    'mode'    => 'alpha_asc',
+    'menus'   => true,
+    'cards'   => true,
+    'tables'  => true,
+]);
+assertSame(false, $onlyUserOn['enabled'], 'User opt-in must stay inactive when general config is disabled');
+
+$bothOnInherit = Settings::resolveListSort($globalOnConfig, [
+    'enabled' => true,
+    'mode'    => '',
+    'menus'   => true,
+    'cards'   => true,
+    'tables'  => true,
+]);
+assertSame(true, $bothOnInherit['enabled'], 'Sorting activates when both general and user config are enabled');
+assertSame('most_used', $bothOnInherit['mode'], 'Empty user mode inherits global default_list_sort');
+assertSame(true, $bothOnInherit['scopes']['menus'], 'Allowed menus scope is active');
+assertSame(true, $bothOnInherit['scopes']['cards'], 'Allowed cards scope is active');
+assertSame(false, $bothOnInherit['scopes']['tables'], 'Globally disabled tables scope stays disabled even if user checked it');
+
+$bothOnCustom = Settings::resolveListSort($globalOnConfig, [
+    'enabled' => true,
+    'mode'    => 'alpha_asc',
+    'menus'   => true,
+    'cards'   => false,
+    'tables'  => true,
+]);
+assertSame('alpha_asc', $bothOnCustom['mode'], 'Explicit user mode overrides global default');
+assertSame(false, $bothOnCustom['scopes']['cards'], 'User-unchecked cards scope is respected');
+
+$decodedUser = Settings::decodeUserListSort('{"enabled":true,"mode":"recently_used","menus":true,"cards":false,"tables":true}');
+assertSame(true, $decodedUser['enabled'], 'decodeUserListSort preserves enabled=true');
+assertSame('recently_used', $decodedUser['mode'], 'decodeUserListSort preserves valid mode');
+assertSame(false, $decodedUser['cards'], 'decodeUserListSort preserves cards=false');
+
+$decodedBad = Settings::decodeUserListSort('{"enabled":true,"mode":"../evil"}');
+assertSame('', $decodedBad['mode'], 'decodeUserListSort strips invalid mode');
+assertSame(false, Settings::decodeUserListSort('not-json')['enabled'], 'Malformed user JSON fails closed to disabled');
+
+$userFormDefault = ConfigForm::validateUserListSort(['scopes_submitted' => '1', 'menus' => '1']);
+assertSame([], $userFormDefault['errors'], 'Valid disabled user form passes');
+assertSame(false, $userFormDefault['pref']['enabled'], 'Unchecked user enabled switch saves false');
+assertSame(true, $userFormDefault['pref']['menus'], 'Checked user menus scope saves true');
+assertSame(false, $userFormDefault['pref']['cards'], 'Unchecked user cards scope saves false');
+
+$userFormInvalid = ConfigForm::validateUserListSort(['enabled' => '1', 'mode' => 'drop_table']);
+assertTrue(count($userFormInvalid['errors']) >= 1, 'Invalid user list sort mode is rejected');
 
 // 12. WCAG 2.1 contrast audit across all palettes (prevents grey-on-grey regressions in GLPI 11/12)
 $wcagLuminance = static function (string $hex): float {

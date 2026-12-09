@@ -242,34 +242,75 @@
 
   let currentMode = 'default';
   let serverConfig = {
+    hasServerMeta: false,
+    enabled: true,
+    mode: 'default',
     defaultMode: 'default',
+    ajaxUrl: '',
     scopes: { menus: true, cards: true, tables: true }
   };
   let isApplying = false;
   let scheduledTimer = null;
 
+  function readCsrfToken() {
+    const el = document.querySelector('meta[property="glpi:csrf_token"]');
+    return el ? (el.getAttribute('content') || '') : '';
+  }
+
   function loadServerConfig() {
     const meta = document.querySelector('meta[name="aurora-themes-list-sort"]');
     if (!meta) {
+      // Standalone mode (e.g. preview.html without GLPI metadata): allow interactive demo.
       return;
     }
+    serverConfig.hasServerMeta = true;
+    serverConfig.enabled = false;
+    serverConfig.mode = 'default';
+    serverConfig.scopes = { menus: false, cards: false, tables: false };
     try {
       const parsed = JSON.parse(meta.getAttribute('content') || '');
       if (parsed && typeof parsed === 'object') {
+        serverConfig.enabled = parsed.enabled === true;
         if (VALID_MODES.indexOf(parsed.defaultMode) !== -1) {
           serverConfig.defaultMode = parsed.defaultMode;
         }
+        if (VALID_MODES.indexOf(parsed.mode) !== -1) {
+          serverConfig.mode = parsed.mode;
+        }
+        if (typeof parsed.ajaxUrl === 'string' && parsed.ajaxUrl.trim() !== '') {
+          serverConfig.ajaxUrl = parsed.ajaxUrl.trim();
+        }
         if (parsed.scopes && typeof parsed.scopes === 'object') {
           serverConfig.scopes = {
-            menus: parsed.scopes.menus !== false,
-            cards: parsed.scopes.cards !== false,
-            tables: parsed.scopes.tables !== false
+            menus: serverConfig.enabled && parsed.scopes.menus === true,
+            cards: serverConfig.enabled && parsed.scopes.cards === true,
+            tables: serverConfig.enabled && parsed.scopes.tables === true
           };
         }
       }
     } catch (_err) {
-      // Fail open with defaults.
+      // Fail closed (disabled) on malformed GLPI metadata.
+      serverConfig.enabled = false;
     }
+  }
+
+  function persistModeToServer(mode) {
+    if (!serverConfig.hasServerMeta || !serverConfig.enabled || !serverConfig.ajaxUrl) {
+      return;
+    }
+    const headers = { 'Content-Type': 'application/json' };
+    const csrf = readCsrfToken();
+    if (csrf) {
+      headers['X-Glpi-Csrf-Token'] = csrf;
+    }
+    window.fetch(serverConfig.ajaxUrl, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: headers,
+      body: JSON.stringify({ list_sort_mode: mode })
+    }).catch(function () {
+      // Fail open if offline or session expired.
+    });
   }
 
   function loadUsageMap() {
@@ -294,6 +335,9 @@
   }
 
   function loadSavedMode() {
+    if (serverConfig.hasServerMeta) {
+      return serverConfig.enabled ? serverConfig.mode : 'default';
+    }
     try {
       const stored = window.localStorage.getItem(STORAGE_SORT_KEY);
       if (stored && VALID_MODES.indexOf(stored) !== -1) {
@@ -531,7 +575,7 @@
     }
     if (
       table.hasAttribute('data-aurora-sort-ignore')
-      || table.closest('#aurora-config-root, #aurora-entity-tab, #aurora-profile-tab, .modal, .aurora-switcher')
+      || table.closest('#aurora-config-root, #aurora-entity-tab, #aurora-profile-tab, #aurora-preference-tab, .modal, .aurora-switcher')
     ) {
       return false;
     }
@@ -625,7 +669,7 @@
   }
 
   function applyAll() {
-    if (isApplying) {
+    if (isApplying || !serverConfig.enabled) {
       return;
     }
     isApplying = true;
@@ -708,14 +752,18 @@
   }
 
   function setMode(mode) {
-    if (VALID_MODES.indexOf(mode) === -1) {
+    if (!serverConfig.enabled || VALID_MODES.indexOf(mode) === -1) {
       return;
     }
     currentMode = mode;
-    try {
-      window.localStorage.setItem(STORAGE_SORT_KEY, mode);
-    } catch (_err) {
-      // Ignore storage errors.
+    if (!serverConfig.hasServerMeta) {
+      try {
+        window.localStorage.setItem(STORAGE_SORT_KEY, mode);
+      } catch (_err) {
+        // Ignore storage errors.
+      }
+    } else {
+      persistModeToServer(mode);
     }
     applyAll();
   }
@@ -726,12 +774,19 @@
     } catch (_err) {
       // Ignore storage errors.
     }
-    applyAll();
+    if (serverConfig.enabled) {
+      applyAll();
+    }
   }
 
   function init() {
     loadServerConfig();
     currentMode = loadSavedMode();
+
+    // When disabled in general or user settings, stay completely inert (zero DOM/listener overhead).
+    if (!serverConfig.enabled) {
+      return;
+    }
 
     // Track local clicks on GLPI navigation items, catalog cards, and list links.
     document.addEventListener('click', function (ev) {
@@ -795,6 +850,7 @@
   rootScope.AuroraListSort = {
     VALID_MODES: VALID_MODES,
     MODE_LABELS: MODE_LABELS,
+    isEnabled: function () { return serverConfig.enabled; },
     getMode: function () { return currentMode; },
     setMode: setMode,
     clearUsage: clearUsage,

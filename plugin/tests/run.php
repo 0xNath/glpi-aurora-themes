@@ -759,6 +759,51 @@ assertSame(null, Settings::computeRestoredPalette('', 'midnight'), 'User with NU
 // Clearing from a native theme to GLPI default clears the backup
 assertSame('', Settings::computeNextNativePalette('auror_dark', 'auror_dark', ''), 'Clearing native auror_dark to default clears backup');
 
+// 15b. Suspend (deactivate/uninstall) & Resume (reactivate/reinstall) Aurora palette lifecycle
+assertSame('aurora-mocha', Settings::computeNextAuroraPalette('aurora-mocha'), 'Picking aurora-mocha remembers it for reactivation');
+assertSame('aurora-mocha', Settings::computeNextAuroraPalette('aurora-catppuccin-mocha'), 'Legacy Aurora ID normalizes when saved for reactivation');
+assertSame('', Settings::computeNextAuroraPalette('classic'), 'Explicitly switching to native GLPI theme clears saved Aurora choice');
+assertSame('', Settings::computeNextAuroraPalette(''), 'Clearing palette to default clears saved Aurora choice');
+
+assertSame(
+    null,
+    Settings::computeResumedPalette('classic', '', 'classic'),
+    'User with no saved Aurora palette stays untouched on reactivation'
+);
+assertSame(
+    ['palette' => 'aurora-dracula', 'native_backup' => 'auror_dark'],
+    Settings::computeResumedPalette('auror_dark', 'aurora-dracula', 'auror_dark'),
+    'Reactivating restores saved Aurora palette and preserves native backup'
+);
+assertSame(
+    ['palette' => 'aurora-dracula', 'native_backup' => 'midnight'],
+    Settings::computeResumedPalette('midnight', 'aurora-dracula', 'auror_dark'),
+    'Reactivating captures a new native GLPI theme chosen while Aurora was disabled'
+);
+assertSame(
+    ['palette' => 'aurora-mocha', 'native_backup' => ''],
+    Settings::computeResumedPalette('', 'aurora-catppuccin-mocha', 'auror_dark'),
+    'Reactivating normalizes legacy Aurora ID and records empty native backup when user chose GLPI default while disabled'
+);
+assertSame(
+    ['palette' => 'aurora-nord', 'native_backup' => 'midnight'],
+    Settings::computeResumedPalette('aurora-nord', 'aurora-nord', 'midnight'),
+    'Idempotent reactivation keeps saved native backup when DB already holds Aurora palette'
+);
+
+$hookPhp = (string) file_get_contents(dirname(__DIR__) . '/hook.php');
+assertTrue(
+    str_contains($hookPhp, 'function plugin_aurorathemes_activate(')
+    && str_contains($hookPhp, 'function plugin_aurorathemes_deactivate(')
+    && str_contains($hookPhp, 'Settings::suspendAuroraPalettes()')
+    && str_contains($hookPhp, 'Settings::resumeAuroraPalettes()'),
+    'hook.php must wire activate/deactivate/uninstall lifecycle to suspendAuroraPalettes and resumeAuroraPalettes'
+);
+assertTrue(
+    !str_contains($hookPhp, 'deleteConfigurationValues'),
+    'hook.php uninstall must preserve plugin preferences in glpi_configs so reinstallation restores user choices'
+);
+
 // ThemeInstaller::uninstall() must remove stray aurora-*.scss/.css while preserving built-in auror.scss & unrelated themes
 $sweepDir = sys_get_temp_dir() . '/aurora-uninstall-sweep-' . bin2hex(random_bytes(4));
 mkdir($sweepDir, 0755, true);

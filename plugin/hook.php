@@ -1,7 +1,17 @@
 <?php
 
 /**
- * Aurora Themes install and uninstall hooks.
+ * Aurora Themes install, activate, deactivate, uninstall, and palette-tracking hooks.
+ *
+ * Lifecycle contract:
+ * - Deactivate & Uninstall: remove Aurora SCSS files + compiled CSS cache, save each
+ *   user's current Aurora palette (`a_<uid>`) and global Aurora palette, restore every
+ *   affected user's `glpi_users.palette`, global `core/palette`, and `$_SESSION['glpipalette']`
+ *   back to their last native GLPI theme, and preserve plugin preferences in `glpi_configs`
+ *   so reactivation or reinstallation restores everything seamlessly.
+ * - Activate (and Reinstall -> Activate): reinstall Aurora SCSS files into GLPI_THEMES_DIR,
+ *   capture any native palette changes made while disabled, and restore each user's saved
+ *   Aurora palette and plugin preferences automatically.
  *
  * @license GPL-3.0-or-later
  */
@@ -10,23 +20,40 @@ use GlpiPlugin\Aurorathemes\Settings;
 use GlpiPlugin\Aurorathemes\ThemeInstaller;
 
 /**
+ * Per-request guard preventing duplicate activate/deactivate work when both
+ * plugin_aurorathemes_{activate,deactivate}() and PRE_ITEM_UPDATE(Plugin) fire.
+ */
+function plugin_aurorathemes_lifecycle_guard(?string $action = null): string
+{
+    static $lastAction = '';
+    if ($action !== null) {
+        $lastAction = $action;
+    }
+    return $lastAction;
+}
+
+/**
  * @param array<string, mixed> $params
  */
 function plugin_aurorathemes_install(array $params = []): bool
 {
     try {
         // Snapshot every user's current native GLPI theme (and global core/palette)
-        // before Aurora palettes are installed so uninstall can restore them cleanly.
+        // without overwriting any previously saved Aurora palette preferences.
         Settings::snapshotExistingNativePalettes();
 
-        $installer = new ThemeInstaller();
-        $result = $installer->install(Settings::structured());
+        // Only write SCSS files immediately when upgrading an already-activated plugin;
+        // on a fresh install (NOTACTIVATED), plugin_aurorathemes_activate() installs them.
+        if (class_exists(\Plugin::class) && (new \Plugin())->isActivated('aurorathemes')) {
+            $installer = new ThemeInstaller();
+            $result = $installer->install(Settings::structured());
 
-        if (!empty($result['errors']) && class_exists(\Toolbox::class) && method_exists(\Toolbox::class, 'logInFile')) {
-            \Toolbox::logInFile(
-                'aurorathemes',
-                'install warnings (runtime CSS remains active): ' . implode('; ', $result['errors']) . "\n"
-            );
+            if (!empty($result['errors']) && class_exists(\Toolbox::class) && method_exists(\Toolbox::class, 'logInFile')) {
+                \Toolbox::logInFile(
+                    'aurorathemes',
+                    'install warnings (runtime CSS remains active): ' . implode('; ', $result['errors']) . "\n"
+                );
+            }
         }
     } catch (\Throwable $e) {
         if (class_exists(\Toolbox::class) && method_exists(\Toolbox::class, 'logInFile')) {
@@ -37,6 +64,54 @@ function plugin_aurorathemes_install(array $params = []): bool
     return true;
 }
 
+function plugin_aurorathemes_activate(): void
+{
+    if (plugin_aurorathemes_lifecycle_guard() === 'activate') {
+        return;
+    }
+    plugin_aurorathemes_lifecycle_guard('activate');
+
+    try {
+        $installer = new ThemeInstaller();
+        $result = $installer->install(Settings::structured());
+
+        if (!empty($result['errors']) && class_exists(\Toolbox::class) && method_exists(\Toolbox::class, 'logInFile')) {
+            \Toolbox::logInFile(
+                'aurorathemes',
+                'activate warnings (runtime CSS remains active): ' . implode('; ', $result['errors']) . "\n"
+            );
+        }
+
+        // Re-apply saved Aurora palettes (updating native backups if changed while disabled).
+        Settings::resumeAuroraPalettes();
+    } catch (\Throwable $e) {
+        if (class_exists(\Toolbox::class) && method_exists(\Toolbox::class, 'logInFile')) {
+            \Toolbox::logInFile('aurorathemes', 'activate warning: ' . $e->getMessage() . "\n");
+        }
+    }
+}
+
+function plugin_aurorathemes_deactivate(): void
+{
+    if (plugin_aurorathemes_lifecycle_guard() === 'deactivate') {
+        return;
+    }
+    plugin_aurorathemes_lifecycle_guard('deactivate');
+
+    try {
+        $installer = new ThemeInstaller();
+        $installer->uninstall();
+        $installer->clearCompiledCssCache();
+
+        // Save each user's current Aurora palette and restore their last native GLPI theme.
+        Settings::suspendAuroraPalettes();
+    } catch (\Throwable $e) {
+        if (class_exists(\Toolbox::class) && method_exists(\Toolbox::class, 'logInFile')) {
+            \Toolbox::logInFile('aurorathemes', 'deactivate warning: ' . $e->getMessage() . "\n");
+        }
+    }
+}
+
 function plugin_aurorathemes_uninstall(): bool
 {
     try {
@@ -44,18 +119,12 @@ function plugin_aurorathemes_uninstall(): bool
         $installer->uninstall();
         $installer->clearCompiledCssCache();
 
-        // Restore every user's last native GLPI theme (and global core/palette + active session)
-        // BEFORE deleting Aurora's stored preferences.
-        Settings::restoreNativePalettesOnUninstall();
-
-        if (class_exists(\Config::class)) {
-            \Config::deleteConfigurationValues(Settings::CONTEXT, array_keys(Settings::DEFAULTS));
-            $userKeys = array_keys(\Config::getConfigurationValues(Settings::USER_CONTEXT));
-            if ($userKeys !== []) {
-                \Config::deleteConfigurationValues(Settings::USER_CONTEXT, $userKeys);
-            }
-        }
+        // Save any active Aurora palettes and restore every user's last native GLPI theme
+        // (and global core/palette + active session). Stored preferences in glpi_configs
+        // are intentionally preserved so reinstalling restores users' Aurora preferences.
+        Settings::suspendAuroraPalettes();
         Settings::reset();
+        plugin_aurorathemes_lifecycle_guard('');
     } catch (\Throwable $e) {
         if (class_exists(\Toolbox::class) && method_exists(\Toolbox::class, 'logInFile')) {
             \Toolbox::logInFile('aurorathemes', 'uninstall warning: ' . $e->getMessage() . "\n");
@@ -63,6 +132,37 @@ function plugin_aurorathemes_uninstall(): bool
     }
 
     return true;
+}
+
+/**
+ * Fallback for GLPI versions that transition plugin activation state via Plugin::update()
+ * without invoking plugin_aurorathemes_{activate,deactivate}() directly.
+ */
+function plugin_aurorathemes_pre_plugin_update(\CommonDBTM $item): void
+{
+    try {
+        if (
+            ($item->fields['directory'] ?? '') !== 'aurorathemes'
+            || !isset($item->input)
+            || !is_array($item->input)
+            || !array_key_exists('state', $item->input)
+            || !class_exists(\Plugin::class)
+        ) {
+            return;
+        }
+        $oldState = (int) ($item->fields['state'] ?? -1);
+        $newState = (int) $item->input['state'];
+        if ($oldState === $newState) {
+            return;
+        }
+        if ($newState === \Plugin::NOTACTIVATED) {
+            plugin_aurorathemes_deactivate();
+        } elseif ($newState === \Plugin::ACTIVATED) {
+            plugin_aurorathemes_activate();
+        }
+    } catch (\Throwable) {
+        // Fail open.
+    }
 }
 
 /**

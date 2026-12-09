@@ -94,6 +94,7 @@ function plugin_init_aurorathemes(): void
     $PLUGIN_HOOKS[Hooks::PRE_ITEM_UPDATE]['aurorathemes'] = [
         \User::class   => 'plugin_aurorathemes_pre_user_update',
         \Config::class => 'plugin_aurorathemes_pre_config_update',
+        \Plugin::class => 'plugin_aurorathemes_pre_plugin_update',
     ];
 
     // Fail-open: never allow an init exception to deactivate the plugin in GLPI.
@@ -124,11 +125,22 @@ function plugin_init_aurorathemes(): void
         $config = Settings::structured();
         $userExplicitPalette = Settings::userExplicitPalette($uid);
 
-        // Keep the user's last native GLPI theme backed up for clean restoration on uninstall.
-        if ($userExplicitPalette !== '' && !PaletteRegistry::isAuroraPalette($userExplicitPalette)) {
-            $safeNative = Settings::normalizeNativePalette($userExplicitPalette);
-            if ($safeNative !== '' && Settings::userLastNativePalette($uid) !== $safeNative) {
-                Settings::saveUserLastNativePalette($uid, $safeNative);
+        // Keep both the user's last native GLPI theme and active Aurora theme backed up
+        // for seamless suspend (deactivate/uninstall) and resume (reactivate/reinstall).
+        if ($userExplicitPalette !== '') {
+            if (!PaletteRegistry::isAuroraPalette($userExplicitPalette)) {
+                $safeNative = Settings::normalizeNativePalette($userExplicitPalette);
+                if ($safeNative !== '' && Settings::userLastNativePalette($uid) !== $safeNative) {
+                    Settings::saveUserLastNativePalette($uid, $safeNative);
+                }
+            } else {
+                $normalizedAurora = PaletteRegistry::normalizeLegacyId($userExplicitPalette);
+                if (
+                    PaletteRegistry::isValid($normalizedAurora, false)
+                    && Settings::userSavedAuroraPalette($uid) !== $normalizedAurora
+                ) {
+                    Settings::saveUserAuroraPalette($uid, $normalizedAurora);
+                }
             }
         }
 

@@ -41,14 +41,46 @@ if ($targetUserId !== $loginUid) {
     }
 }
 
-$result = ConfigForm::validateUserListSort($_POST);
-if ($result['errors'] !== []) {
-    foreach ($result['errors'] as $err) {
+$config = Settings::structured();
+$listResult = ConfigForm::validateUserListSort($_POST);
+$errors = $listResult['errors'];
+
+$hasCustomThemeSubmit = array_key_exists('custom_theme_submitted', $_POST);
+$customResult = $hasCustomThemeSubmit ? ConfigForm::validateUserCustomTheme($_POST, $config) : null;
+if ($customResult !== null) {
+    foreach ($customResult['errors'] as $err) {
+        $errors[] = $err;
+    }
+}
+
+if ($errors !== []) {
+    foreach ($errors as $err) {
         \Session::addMessageAfterRedirect($esc($err), false, ERROR);
     }
     \Html::back();
 }
 
-Settings::saveUserListSort($targetUserId, $result['pref']);
-\Session::addMessageAfterRedirect($esc('Aurora Themes list sorting preferences saved.'));
+Settings::saveUserListSort($targetUserId, $listResult['pref']);
+
+if ($customResult !== null) {
+    $theme = $customResult['theme'];
+    Settings::saveUserCustomTheme($targetUserId, $theme);
+
+    if ($theme['enabled'] && $theme['active']) {
+        $prevPalette = Settings::userExplicitPalette($targetUserId);
+        Settings::recordUserPaletteTransition($targetUserId, $prevPalette, $theme['base_palette']);
+
+        $user = new \User();
+        $user->update([
+            'id'      => $targetUserId,
+            'palette' => $theme['base_palette'],
+        ]);
+
+        if ($targetUserId === $loginUid) {
+            $_SESSION['glpipalette'] = $theme['base_palette'];
+        }
+    }
+}
+
+\Session::addMessageAfterRedirect($esc('Aurora Themes preferences saved.'));
 \Html::back();

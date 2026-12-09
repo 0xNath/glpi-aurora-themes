@@ -7,6 +7,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **Per-user custom theme builder in User Preferences** (**My Settings > Aurora Themes** and
+  **Administration > Users > Aurora Themes**, closing #15): let each user enable a personal
+  custom theme based on any Aurora palette (such as Catppuccin Mocha with custom pink/violet
+  accents instead of blue), customize primary, secondary/link, and sidebar colors with a live
+  preview and one-click **Load base colors** helper, and switch seamlessly via the user menu
+  quick-switcher (`aurora-custom`, stored per user in `glpi_configs` under `t_<uid>`).
+
 ## [1.3.3] - 2026-12-09
 
 ### Fixed

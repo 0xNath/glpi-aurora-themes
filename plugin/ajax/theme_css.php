@@ -42,7 +42,8 @@ try {
     $entityChain = Settings::activeEntityChain();
     $config = Settings::structured();
     $userExplicitPalette = Settings::userExplicitPalette($uid);
-    $resolved = ThemeResolver::resolve($userExplicitPalette, $profileId, $config, $entityChain);
+    $userCustomTheme = Settings::userCustomTheme($uid, $config);
+    $resolved = ThemeResolver::resolve($userExplicitPalette, $profileId, $config, $entityChain, $userCustomTheme);
 
     echo ThemeResolver::renderRuntimeCss($resolved);
 } catch (\Throwable $e) {

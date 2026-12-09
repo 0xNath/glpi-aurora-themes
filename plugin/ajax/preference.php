@@ -85,19 +85,40 @@ if (!array_key_exists('palette', $data) || !is_string($data['palette'])) {
 }
 
 $palette = PaletteRegistry::normalizeLegacyId($data['palette']);
-if (!PaletteRegistry::isValid($palette, true)) {
-    http_response_code(400);
-    echo json_encode(['ok' => false, 'error' => 'Unknown palette']);
-    return;
+$config = Settings::structured();
+$userCustomTheme = Settings::userCustomTheme($uid, $config);
+
+if ($palette === PaletteRegistry::CUSTOM_PALETTE_ID) {
+    if (!$userCustomTheme['enabled']) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Personal custom theme is not enabled']);
+        return;
+    }
+
+    Settings::setUserCustomThemeActive($uid, true);
+    $dbPalette = PaletteRegistry::isValid($userCustomTheme['base_palette'], false)
+        ? $userCustomTheme['base_palette']
+        : 'aurora-mocha';
+} else {
+    if (!PaletteRegistry::isValid($palette, true)) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Unknown palette']);
+        return;
+    }
+
+    if ($userCustomTheme['active']) {
+        Settings::setUserCustomThemeActive($uid, false);
+    }
+    $dbPalette = $palette;
 }
 
 $previousPalette = Settings::userExplicitPalette($uid);
-Settings::recordUserPaletteTransition($uid, $previousPalette, $palette);
+Settings::recordUserPaletteTransition($uid, $previousPalette, $dbPalette);
 
 $user = new \User();
 $updated = $user->update([
     'id'      => $uid,
-    'palette' => $palette === '' ? null : $palette,
+    'palette' => $dbPalette === '' ? null : $dbPalette,
 ]);
 
 if (!$updated) {
@@ -106,8 +127,8 @@ if (!$updated) {
     return;
 }
 
-if ($palette !== '') {
-    $_SESSION['glpipalette'] = $palette;
+if ($dbPalette !== '') {
+    $_SESSION['glpipalette'] = $dbPalette;
 } else {
     global $CFG_GLPI;
     $_SESSION['glpipalette'] = (string) ($CFG_GLPI['palette'] ?? '');
@@ -117,10 +138,11 @@ $profileId = is_array($_SESSION['glpiactiveprofile'] ?? null)
     ? (int) ($_SESSION['glpiactiveprofile']['id'] ?? 0)
     : 0;
 $resolved = ThemeResolver::resolve(
-    $palette,
+    $dbPalette,
     $profileId,
-    Settings::structured(),
-    Settings::activeEntityChain()
+    $config,
+    Settings::activeEntityChain(),
+    Settings::userCustomTheme($uid, $config)
 );
 
 echo json_encode([

@@ -20,19 +20,19 @@
     return input ? input.value : '';
   }
 
-  function updateCompanyPreview() {
-    const preview = document.getElementById('aurora-company-preview');
+  function applyPreviewBanner(ids, defaultTitle, titleSuffix) {
+    const preview = document.getElementById(ids.preview);
     if (!preview) {
       return;
     }
-    const primary = document.getElementById('aurora-company-primary');
-    const secondary = document.getElementById('aurora-company-secondary');
-    const sidebarBg = document.getElementById('aurora-company-sidebar-bg');
-    const sidebarFg = document.getElementById('aurora-company-sidebar-fg');
-    const nameInput = document.getElementById('aurora-company-name');
-    const previewTitle = document.getElementById('aurora-preview-title');
-    const previewPrimary = document.getElementById('aurora-preview-primary');
-    const previewSecondary = document.getElementById('aurora-preview-secondary');
+    const primary = document.getElementById(ids.primary);
+    const secondary = document.getElementById(ids.secondary);
+    const sidebarBg = document.getElementById(ids.sidebarBg);
+    const sidebarFg = document.getElementById(ids.sidebarFg);
+    const nameInput = document.getElementById(ids.name);
+    const previewTitle = document.getElementById(ids.title);
+    const previewPrimary = document.getElementById(ids.swatchPrimary);
+    const previewSecondary = document.getElementById(ids.swatchSecondary);
 
     if (sidebarBg) {
       preview.style.backgroundColor = sidebarBg.value;
@@ -51,8 +51,44 @@
     }
     if (nameInput && previewTitle) {
       const label = nameInput.value.trim();
-      previewTitle.textContent = label ? label + ' Brand' : 'Company Brand';
+      previewTitle.textContent = label ? (label + titleSuffix) : defaultTitle;
     }
+  }
+
+  function updateCompanyPreview() {
+    applyPreviewBanner(
+      {
+        preview: 'aurora-company-preview',
+        primary: 'aurora-company-primary',
+        secondary: 'aurora-company-secondary',
+        sidebarBg: 'aurora-company-sidebar-bg',
+        sidebarFg: 'aurora-company-sidebar-fg',
+        name: 'aurora-company-name',
+        title: 'aurora-preview-title',
+        swatchPrimary: 'aurora-preview-primary',
+        swatchSecondary: 'aurora-preview-secondary'
+      },
+      'Company Brand',
+      ' Brand'
+    );
+  }
+
+  function updateUserCustomPreview() {
+    applyPreviewBanner(
+      {
+        preview: 'aurora-user-custom-preview',
+        primary: 'aurora-user-primary',
+        secondary: 'aurora-user-secondary',
+        sidebarBg: 'aurora-user-sidebar-bg',
+        sidebarFg: 'aurora-user-sidebar-fg',
+        name: 'aurora-user-theme-name',
+        title: 'aurora-user-preview-title',
+        swatchPrimary: 'aurora-user-preview-primary',
+        swatchSecondary: 'aurora-user-preview-secondary'
+      },
+      'My Custom Theme',
+      ''
+    );
   }
 
   function setColorField(inputEl, hex) {
@@ -314,12 +350,18 @@
       return;
     }
 
+    if (target.id === 'aurora-user-theme-name') {
+      updateUserCustomPreview();
+      return;
+    }
+
     if (target.classList.contains('aurora-color-input')) {
       const mirror = document.querySelector('.aurora-hex-mirror[data-aurora-target="' + target.id + '"]');
       if (mirror instanceof HTMLInputElement) {
         mirror.value = target.value.toLowerCase();
       }
       updateCompanyPreview();
+      updateUserCustomPreview();
       return;
     }
 
@@ -330,6 +372,7 @@
       if (colorInput instanceof HTMLInputElement && HEX_RE.test(val)) {
         colorInput.value = val.toLowerCase();
         updateCompanyPreview();
+        updateUserCustomPreview();
       }
     }
   });
@@ -390,6 +433,39 @@
     if (status) {
       status.textContent = 'Local click history cleared.';
       status.classList.remove('d-none');
+    }
+  });
+
+  // PreferenceTab: populate the 4 color pickers from the selected base palette defaults
+  document.addEventListener('click', function (ev) {
+    const target = ev.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const loadBtn = target.closest('#aurora-user-load-base');
+    if (!loadBtn) {
+      return;
+    }
+    const box = document.getElementById('aurora-user-custom-box');
+    const baseSelect = document.getElementById('aurora-user-theme-base');
+    if (!box || !(baseSelect instanceof HTMLSelectElement)) {
+      return;
+    }
+    try {
+      const defaultsMap = JSON.parse(box.getAttribute('data-aurora-base-palettes') || '{}');
+      const paletteDefaults = defaultsMap && typeof defaultsMap === 'object'
+        ? defaultsMap[baseSelect.value]
+        : null;
+      if (!paletteDefaults || typeof paletteDefaults !== 'object') {
+        return;
+      }
+      setColorField(document.getElementById('aurora-user-primary'), paletteDefaults.primary || '');
+      setColorField(document.getElementById('aurora-user-secondary'), paletteDefaults.secondary || '');
+      setColorField(document.getElementById('aurora-user-sidebar-bg'), paletteDefaults.sidebar_bg || '');
+      setColorField(document.getElementById('aurora-user-sidebar-fg'), paletteDefaults.sidebar_fg || '');
+      updateUserCustomPreview();
+    } catch (_err) {
+      // Ignore malformed palette defaults metadata.
     }
   });
 })();

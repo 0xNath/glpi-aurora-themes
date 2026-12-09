@@ -12,6 +12,7 @@
   const STORAGE_THEME_KEY = 'aurora_themes_palette';
   const STORAGE_ANIM_KEY = 'aurora_themes_animations';
   const COMPANY_PALETTE_ID = 'aurora-company';
+  const CUSTOM_PALETTE_ID = 'aurora-custom';
   const SAFE_PROP_RE = /^--(tblr|bs|glpi|aurora)-[a-z0-9-]+$/;
   const SAFE_VALUE_RE = /^(#[0-9a-fA-F]{6}|\d{1,3},\s*\d{1,3},\s*\d{1,3}|rgba\(\d{1,3},\s*\d{1,3},\s*\d{1,3},\s*0?\.\d+\))$/;
 
@@ -127,18 +128,21 @@
     }
 
     if (match) {
-      root.setAttribute('data-glpi-theme', match.id);
-      if (match.dark) {
+      const effectiveMatch = (match.id === CUSTOM_PALETTE_ID && match.base_palette)
+        ? (palettes.find(function (p) { return p.id === match.base_palette; }) || match)
+        : match;
+      root.setAttribute('data-glpi-theme', effectiveMatch.id);
+      if (effectiveMatch.dark) {
         root.setAttribute('data-glpi-theme-dark', '1');
       } else {
         root.removeAttribute('data-glpi-theme-dark');
       }
-      if (match.id === COMPANY_PALETTE_ID && opts.companyMode === 'light') {
+      if (effectiveMatch.id === COMPANY_PALETTE_ID && opts.companyMode === 'light') {
         root.setAttribute('data-aurora-company-mode', 'light');
       } else {
         root.removeAttribute('data-aurora-company-mode');
       }
-      applyCustomVars(opts.cssVars || null);
+      applyCustomVars(opts.cssVars || match.css_vars || null);
     } else {
       root.removeAttribute('data-glpi-theme');
       root.removeAttribute('data-glpi-theme-dark');
@@ -269,7 +273,14 @@
     let selectedUserOverride = '';
 
     if (resolved) {
-      if (resolved.source === 'user') {
+      if (resolved.source === 'user_custom') {
+        selectedUserOverride = CUSTOM_PALETTE_ID;
+        applyTheme(resolved.palette, palettes, {
+          animate: false,
+          companyMode: companyMode,
+          cssVars: resolved.css_vars || null
+        });
+      } else if (resolved.source === 'user') {
         selectedUserOverride = resolved.palette || '';
         // Only apply via Aurora if the user selected an Aurora palette; preserve built-in GLPI themes untouched.
         if (palettes.some(function (p) { return p.id === resolved.palette; })) {
@@ -388,6 +399,13 @@
           animate: animationsEnabled,
           companyMode: companyMode,
           cssVars: profileDefault.css_vars || null
+        });
+      } else if (id === CUSTOM_PALETTE_ID) {
+        const customEntry = palettes.find(function (p) { return p.id === CUSTOM_PALETTE_ID; });
+        applyTheme(CUSTOM_PALETTE_ID, palettes, {
+          animate: animationsEnabled,
+          companyMode: companyMode,
+          cssVars: (customEntry && customEntry.css_vars) ? customEntry.css_vars : null
         });
       } else {
         // Personal user choice always overrides profile rules cleanly.

@@ -144,7 +144,8 @@ function plugin_init_aurorathemes(): void
             }
         }
 
-        $resolved = ThemeResolver::resolve($userExplicitPalette, $profileId, $config, $entityChain);
+        $userCustomTheme = Settings::userCustomTheme($uid, $config);
+        $resolved = ThemeResolver::resolve($userExplicitPalette, $profileId, $config, $entityChain, $userCustomTheme);
 
         // Reflect active entity brand colors/label in the quick-switcher's Company Brand entry.
         $clientConfig = $config;
@@ -165,6 +166,17 @@ function plugin_init_aurorathemes(): void
             }
         }
         unset($entry);
+
+        if ($resolved['user_custom'] !== null) {
+            array_unshift($clientPalettes, [
+                'id'           => PaletteRegistry::CUSTOM_PALETTE_ID,
+                'name'         => $resolved['user_custom']['name'],
+                'dark'         => $resolved['user_custom']['dark'],
+                'swatches'     => $resolved['user_custom']['swatches'],
+                'base_palette' => $resolved['user_custom']['base_palette'],
+                'css_vars'     => $resolved['user_custom']['css_vars'],
+            ]);
+        }
 
         $webDir = Settings::pluginWebDir();
 

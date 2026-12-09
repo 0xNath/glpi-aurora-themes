@@ -292,6 +292,85 @@ final class ConfigForm
     }
 
     /**
+     * Validate a user's personal custom theme submission from
+     * My Settings > Aurora Themes or Administration > Users > <User> > Aurora Themes.
+     *
+     * @param array<string, mixed>      $post
+     * @param array<string, mixed>|null $config
+     * @return array{
+     *     theme: array{
+     *         enabled: bool,
+     *         active: bool,
+     *         name: string,
+     *         base_palette: string,
+     *         primary: string,
+     *         secondary: string,
+     *         sidebar_bg: string,
+     *         sidebar_fg: string
+     *     },
+     *     errors: list<string>
+     * }
+     */
+    public static function validateUserCustomTheme(array $post, ?array $config = null): array
+    {
+        $errors = [];
+
+        $enabled = !empty($post['custom_theme_enabled']);
+        $apply = !empty($post['custom_theme_apply']);
+
+        $rawName = is_string($post['custom_theme_name'] ?? null) ? trim($post['custom_theme_name']) : '';
+        $name = preg_replace('/[\x00-\x1F\x7F]+/', '', $rawName) ?? '';
+        if (mb_strlen($name) > 60) {
+            $errors[] = 'Custom theme name must be 60 characters or fewer.';
+            $name = mb_substr($name, 0, 60);
+        }
+
+        $basePalette = is_string($post['custom_theme_base'] ?? null)
+            ? PaletteRegistry::normalizeLegacyId(trim($post['custom_theme_base']))
+            : 'aurora-mocha';
+        if (!PaletteRegistry::isValid($basePalette, false)) {
+            $errors[] = 'Invalid base palette selected for custom theme.';
+            $basePalette = 'aurora-mocha';
+        }
+
+        $allBaseDefaults = PaletteRegistry::baseColorDefaults($config);
+        $baseColors = $allBaseDefaults[$basePalette] ?? Settings::USER_CUSTOM_THEME_DEFAULTS;
+
+        $colorFields = [
+            'custom_primary'    => ['key' => 'primary',    'label' => 'Primary color'],
+            'custom_secondary'  => ['key' => 'secondary',  'label' => 'Secondary / link color'],
+            'custom_sidebar_bg' => ['key' => 'sidebar_bg', 'label' => 'Sidebar background color'],
+            'custom_sidebar_fg' => ['key' => 'sidebar_fg', 'label' => 'Sidebar text color'],
+        ];
+
+        $validatedColors = [];
+        foreach ($colorFields as $postKey => $meta) {
+            $fallback = $baseColors[$meta['key']];
+            $raw = is_string($post[$postKey] ?? null) ? strtolower(trim($post[$postKey])) : '';
+            if ($enabled && !ThemeResolver::isValidHex($raw)) {
+                $errors[] = "{$meta['label']} must be a valid 6-digit hex color (e.g. {$fallback}).";
+                $validatedColors[$meta['key']] = $fallback;
+            } else {
+                $validatedColors[$meta['key']] = ThemeResolver::sanitizeHex($raw, $fallback);
+            }
+        }
+
+        return [
+            'theme' => [
+                'enabled'      => $enabled,
+                'active'       => $enabled && $apply,
+                'name'         => $name,
+                'base_palette' => $basePalette,
+                'primary'      => $validatedColors['primary'],
+                'secondary'    => $validatedColors['secondary'],
+                'sidebar_bg'   => $validatedColors['sidebar_bg'],
+                'sidebar_fg'   => $validatedColors['sidebar_fg'],
+            ],
+            'errors' => $errors,
+        ];
+    }
+
+    /**
      * @param array<string, mixed> $row
      * @param list<string>         $errors
      * @return array{primary: string, secondary: string, sidebar_bg: string, sidebar_fg: string}

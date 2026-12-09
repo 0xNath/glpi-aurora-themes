@@ -85,6 +85,35 @@
     });
   }
 
+  /**
+   * Flags whether the active Aurora sidebar background is light or dark so the CSS can
+   * swap GLPI's (always white) logo for the dark one on light sidebars, e.g. a Company
+   * Brand or entity sidebar color picked by an administrator. Fail-open: any parsing
+   * problem simply leaves GLPI's default logo.
+   */
+  function syncSidebarTone() {
+    const root = document.documentElement;
+    try {
+      const theme = root.getAttribute('data-glpi-theme') || '';
+      const raw = theme.indexOf('aurora-') === 0
+        ? window.getComputedStyle(root).getPropertyValue('--glpi-mainmenu-bg').trim()
+        : '';
+      const match = /^#([0-9a-fA-F]{6})$/.exec(raw);
+      if (!match) {
+        root.removeAttribute('data-aurora-sidebar-tone');
+        return;
+      }
+      const channels = [0, 2, 4].map(function (offset) {
+        const c = parseInt(match[1].substr(offset, 2), 16) / 255;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      });
+      const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+      root.setAttribute('data-aurora-sidebar-tone', luminance > 0.4 ? 'light' : 'dark');
+    } catch (_err) {
+      root.removeAttribute('data-aurora-sidebar-tone');
+    }
+  }
+
   function applyTheme(paletteId, palettes, options) {
     const opts = options || {};
     const root = document.documentElement;
@@ -116,6 +145,7 @@
       root.removeAttribute('data-aurora-company-mode');
       clearCustomVars();
     }
+    syncSidebarTone();
   }
 
   function applyAnimations(enabled) {
@@ -208,12 +238,20 @@
     return svg;
   }
 
-  function findUserMenuDropdown() {
-    return (
-      document.querySelector('[data-testid="user-menu-dropdown"]') ||
-      document.querySelector('.user-menu > .nav-item.dropdown > .dropdown-menu') ||
-      document.querySelector('.user-menu > .dropdown > .dropdown-menu')
-    );
+  function findUserMenuDropdowns() {
+    const found = [];
+    [
+      '[data-testid="user-menu-dropdown"]',
+      '.user-menu > .nav-item.dropdown > .dropdown-menu',
+      '.user-menu > .dropdown > .dropdown-menu'
+    ].forEach(function (selector) {
+      document.querySelectorAll(selector).forEach(function (menu) {
+        if (found.indexOf(menu) === -1) {
+          found.push(menu);
+        }
+      });
+    });
+    return found;
   }
 
   function mountSwitcher() {
@@ -278,6 +316,7 @@
       animationsEnabled = true;
     }
     applyAnimations(animationsEnabled);
+    syncSidebarTone();
 
     // Expose a small API for preview.html / profile simulation without polluting globals.
     window.AuroraThemes = {
@@ -298,46 +337,13 @@
       }
     };
 
-    const userMenuDropdown = findUserMenuDropdown();
-
-    const container = document.createElement('div');
-    container.className = userMenuDropdown
-      ? 'aurora-switcher aurora-switcher--user-menu'
-      : 'aurora-switcher';
-
-    const trigger = document.createElement('button');
-    trigger.type = 'button';
-    trigger.className = userMenuDropdown
-      ? 'dropdown-item aurora-switcher__trigger aurora-switcher__trigger--menu'
-      : 'aurora-switcher__trigger';
-    trigger.setAttribute('aria-haspopup', 'true');
-    trigger.setAttribute('aria-expanded', 'false');
-    trigger.setAttribute('title', 'Aurora Themes');
-    trigger.appendChild(buildPaletteIcon());
-
-    const triggerLabel = document.createElement('span');
-    triggerLabel.textContent = userMenuDropdown ? 'Aurora Themes' : 'Themes';
-    trigger.appendChild(triggerLabel);
-    if (userMenuDropdown) {
-      trigger.appendChild(buildChevronLeftIcon());
-    }
-
-    const panel = document.createElement('div');
-    panel.className = 'aurora-switcher__panel';
-    panel.setAttribute('role', 'menu');
-    panel.setAttribute('data-open', 'false');
-
-    const header = document.createElement('div');
-    header.className = 'aurora-switcher__header';
-    const title = document.createElement('span');
-    title.textContent = 'Aurora Themes';
-    header.appendChild(title);
-    panel.appendChild(header);
-
-    const list = document.createElement('ul');
-    list.className = 'aurora-switcher__list';
-
+    // GLPI 12 renders two user menus (a d-lg-none one for small screens and the desktop
+    // one): mount one switcher per menu so it is reachable at every viewport width.
+    const userMenuDropdowns = findUserMenuDropdowns();
     const optionButtons = [];
+    const animationToggles = [];
+    const sortSyncs = [];
+    const instances = [];
 
     function updateCheckedState() {
       optionButtons.forEach(function (entry) {
@@ -345,59 +351,26 @@
       });
     }
 
-    function addOption(id, label, swatches) {
-      const li = document.createElement('li');
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'aurora-switcher__option';
-      btn.setAttribute('role', 'menuitemradio');
-      btn.setAttribute('aria-checked', id === selectedUserOverride ? 'true' : 'false');
-
-      const nameSpan = document.createElement('span');
-      nameSpan.textContent = label;
-      btn.appendChild(nameSpan);
-
-      if (Array.isArray(swatches) && swatches.length > 0) {
-        const swatchGroup = document.createElement('span');
-        swatchGroup.className = 'aurora-switcher__swatches';
-        swatches.forEach(function (hex) {
-          const dot = document.createElement('span');
-          dot.className = 'aurora-switcher__dot';
-          dot.style.backgroundColor = hex;
-          swatchGroup.appendChild(dot);
+    function selectPalette(id) {
+      selectedUserOverride = id;
+      if (id === '') {
+        // Reset to active profile / global / GLPI default.
+        applyTheme(profileDefault.palette || '', palettes, {
+          animate: animationsEnabled,
+          companyMode: companyMode,
+          cssVars: profileDefault.css_vars || null
         });
-        btn.appendChild(swatchGroup);
+      } else {
+        // Personal user choice always overrides profile rules cleanly.
+        applyTheme(id, palettes, {
+          animate: animationsEnabled,
+          companyMode: companyMode,
+          cssVars: id === COMPANY_PALETTE_ID ? companyVars : null
+        });
       }
-
-      btn.addEventListener('click', function () {
-        selectedUserOverride = id;
-        if (id === '') {
-          // Reset to active profile / global / GLPI default.
-          applyTheme(profileDefault.palette || '', palettes, {
-            animate: animationsEnabled,
-            companyMode: companyMode,
-            cssVars: profileDefault.css_vars || null
-          });
-        } else {
-          // Personal user choice always overrides profile rules cleanly.
-          applyTheme(id, palettes, {
-            animate: animationsEnabled,
-            companyMode: companyMode,
-            cssVars: id === COMPANY_PALETTE_ID ? companyVars : null
-          });
-        }
-        persistPalette(id, ajaxUrl);
-        updateCheckedState();
-      });
-
-      optionButtons.push({ id: id, button: btn });
-      li.appendChild(btn);
-      list.appendChild(li);
+      persistPalette(id, ajaxUrl);
+      updateCheckedState();
     }
-
-    palettes.forEach(function (p) {
-      addOption(p.id, p.name, p.swatches);
-    });
 
     const resetLabel = profileDefault.source === 'profile'
       ? 'Profile default (' + profileDefault.label + ')'
@@ -406,145 +379,242 @@
           : (profileDefault.source === 'global'
               ? 'Default (' + profileDefault.label + ')'
               : 'GLPI Default'));
-    addOption('', resetLabel, []);
 
-    panel.appendChild(list);
+    function buildInstance(userMenuDropdown, index) {
+      const container = document.createElement('div');
+      container.className = userMenuDropdown
+        ? 'aurora-switcher aurora-switcher--user-menu'
+        : 'aurora-switcher';
 
-    const footer = document.createElement('div');
-    footer.className = 'aurora-switcher__footer';
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = userMenuDropdown
+        ? 'dropdown-item aurora-switcher__trigger aurora-switcher__trigger--menu'
+        : 'aurora-switcher__trigger';
+      trigger.setAttribute('aria-haspopup', 'true');
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.setAttribute('title', 'Aurora Themes');
+      trigger.appendChild(buildPaletteIcon());
 
-    const toggleLabel = document.createElement('label');
-    toggleLabel.className = 'aurora-switcher__toggle';
-
-    const toggleCheckbox = document.createElement('input');
-    toggleCheckbox.type = 'checkbox';
-    toggleCheckbox.className = 'form-check-input m-0';
-    toggleCheckbox.checked = animationsEnabled;
-    toggleCheckbox.addEventListener('change', function () {
-      animationsEnabled = toggleCheckbox.checked;
-      applyAnimations(animationsEnabled);
-      try {
-        window.localStorage.setItem(STORAGE_ANIM_KEY, animationsEnabled ? 'on' : 'off');
-      } catch (_err) {
-        // Ignore storage errors.
-      }
-    });
-
-    const toggleText = document.createElement('span');
-    toggleText.textContent = 'Smooth animations';
-
-    toggleLabel.appendChild(toggleCheckbox);
-    toggleLabel.appendChild(toggleText);
-    footer.appendChild(toggleLabel);
-
-    // Aesthetic client-side list sorting selector (only shown when enabled in general & user settings).
-    if (
-      window.AuroraListSort
-      && Array.isArray(window.AuroraListSort.VALID_MODES)
-      && (typeof window.AuroraListSort.isEnabled !== 'function' || window.AuroraListSort.isEnabled())
-    ) {
-      const sortApi = window.AuroraListSort;
-      const sortRow = document.createElement('div');
-      sortRow.className = 'aurora-switcher__sort-row';
-
-      const sortHeader = document.createElement('div');
-      sortHeader.className = 'aurora-switcher__sort-header';
-
-      const sortTitle = document.createElement('label');
-      sortTitle.setAttribute('for', 'aurora-switcher-sort-select');
-      sortTitle.textContent = 'List order (visual)';
-      sortHeader.appendChild(sortTitle);
-
-      const resetUsageBtn = document.createElement('button');
-      resetUsageBtn.type = 'button';
-      resetUsageBtn.className = 'aurora-switcher__reset-usage';
-      resetUsageBtn.textContent = 'Reset history';
-      resetUsageBtn.addEventListener('click', function () {
-        sortApi.clearUsage();
-      });
-      sortHeader.appendChild(resetUsageBtn);
-
-      const sortSelect = document.createElement('select');
-      sortSelect.id = 'aurora-switcher-sort-select';
-      sortSelect.className = 'aurora-switcher__sort-select';
-
-      sortApi.VALID_MODES.forEach(function (modeKey) {
-        const opt = document.createElement('option');
-        opt.value = modeKey;
-        opt.textContent = (sortApi.MODE_LABELS && sortApi.MODE_LABELS[modeKey]) || modeKey;
-        sortSelect.appendChild(opt);
-      });
-
-      function syncSortUi() {
-        const activeMode = sortApi.getMode();
-        sortSelect.value = activeMode;
-        const showReset = activeMode === 'most_used' || activeMode === 'recently_used';
-        resetUsageBtn.style.display = showReset ? 'inline' : 'none';
+      const triggerLabel = document.createElement('span');
+      triggerLabel.textContent = userMenuDropdown ? 'Aurora Themes' : 'Themes';
+      trigger.appendChild(triggerLabel);
+      if (userMenuDropdown) {
+        trigger.appendChild(buildChevronLeftIcon());
       }
 
-      sortSelect.addEventListener('change', function () {
-        sortApi.setMode(sortSelect.value);
+      const panel = document.createElement('div');
+      panel.className = 'aurora-switcher__panel';
+      panel.setAttribute('role', 'menu');
+      panel.setAttribute('data-open', 'false');
+
+      const header = document.createElement('div');
+      header.className = 'aurora-switcher__header';
+      const title = document.createElement('span');
+      title.textContent = 'Aurora Themes';
+      header.appendChild(title);
+      panel.appendChild(header);
+
+      const list = document.createElement('ul');
+      list.className = 'aurora-switcher__list';
+
+      function addOption(id, label, swatches) {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'aurora-switcher__option';
+        btn.setAttribute('role', 'menuitemradio');
+        btn.setAttribute('aria-checked', id === selectedUserOverride ? 'true' : 'false');
+
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = label;
+        btn.appendChild(nameSpan);
+
+        if (Array.isArray(swatches) && swatches.length > 0) {
+          const swatchGroup = document.createElement('span');
+          swatchGroup.className = 'aurora-switcher__swatches';
+          swatches.forEach(function (hex) {
+            const dot = document.createElement('span');
+            dot.className = 'aurora-switcher__dot';
+            dot.style.backgroundColor = hex;
+            swatchGroup.appendChild(dot);
+          });
+          btn.appendChild(swatchGroup);
+        }
+
+        btn.addEventListener('click', function () {
+          selectPalette(id);
+        });
+
+        optionButtons.push({ id: id, button: btn });
+        li.appendChild(btn);
+        list.appendChild(li);
+      }
+
+      palettes.forEach(function (p) {
+        addOption(p.id, p.name, p.swatches);
+      });
+      addOption('', resetLabel, []);
+
+      panel.appendChild(list);
+
+      const footer = document.createElement('div');
+      footer.className = 'aurora-switcher__footer';
+
+      const toggleLabel = document.createElement('label');
+      toggleLabel.className = 'aurora-switcher__toggle';
+
+      const toggleCheckbox = document.createElement('input');
+      toggleCheckbox.type = 'checkbox';
+      toggleCheckbox.className = 'form-check-input m-0';
+      toggleCheckbox.checked = animationsEnabled;
+      toggleCheckbox.addEventListener('change', function () {
+        animationsEnabled = toggleCheckbox.checked;
+        applyAnimations(animationsEnabled);
+        animationToggles.forEach(function (other) {
+          other.checked = animationsEnabled;
+        });
+        try {
+          window.localStorage.setItem(STORAGE_ANIM_KEY, animationsEnabled ? 'on' : 'off');
+        } catch (_err) {
+          // Ignore storage errors.
+        }
+      });
+      animationToggles.push(toggleCheckbox);
+
+      const toggleText = document.createElement('span');
+      toggleText.textContent = 'Smooth animations';
+
+      toggleLabel.appendChild(toggleCheckbox);
+      toggleLabel.appendChild(toggleText);
+      footer.appendChild(toggleLabel);
+
+      // Aesthetic client-side list sorting selector (only shown when enabled in general & user settings).
+      if (
+        window.AuroraListSort
+        && Array.isArray(window.AuroraListSort.VALID_MODES)
+        && (typeof window.AuroraListSort.isEnabled !== 'function' || window.AuroraListSort.isEnabled())
+      ) {
+        const sortApi = window.AuroraListSort;
+        const sortRow = document.createElement('div');
+        sortRow.className = 'aurora-switcher__sort-row';
+
+        const sortHeader = document.createElement('div');
+        sortHeader.className = 'aurora-switcher__sort-header';
+
+        const selectId = 'aurora-switcher-sort-select' + (index > 0 ? '-' + index : '');
+        const sortTitle = document.createElement('label');
+        sortTitle.setAttribute('for', selectId);
+        sortTitle.textContent = 'List order (visual)';
+        sortHeader.appendChild(sortTitle);
+
+        const resetUsageBtn = document.createElement('button');
+        resetUsageBtn.type = 'button';
+        resetUsageBtn.className = 'aurora-switcher__reset-usage';
+        resetUsageBtn.textContent = 'Reset history';
+        resetUsageBtn.addEventListener('click', function () {
+          sortApi.clearUsage();
+        });
+        sortHeader.appendChild(resetUsageBtn);
+
+        const sortSelect = document.createElement('select');
+        sortSelect.id = selectId;
+        sortSelect.className = 'aurora-switcher__sort-select';
+
+        sortApi.VALID_MODES.forEach(function (modeKey) {
+          const opt = document.createElement('option');
+          opt.value = modeKey;
+          opt.textContent = (sortApi.MODE_LABELS && sortApi.MODE_LABELS[modeKey]) || modeKey;
+          sortSelect.appendChild(opt);
+        });
+
+        function syncSortUi() {
+          const activeMode = sortApi.getMode();
+          sortSelect.value = activeMode;
+          const showReset = activeMode === 'most_used' || activeMode === 'recently_used';
+          resetUsageBtn.style.display = showReset ? 'inline' : 'none';
+        }
+        sortSyncs.push(syncSortUi);
+
+        sortSelect.addEventListener('change', function () {
+          sortApi.setMode(sortSelect.value);
+          sortSyncs.forEach(function (sync) {
+            sync();
+          });
+        });
+
         syncSortUi();
+        sortRow.appendChild(sortHeader);
+        sortRow.appendChild(sortSelect);
+        footer.appendChild(sortRow);
+      }
+
+      panel.appendChild(footer);
+
+      function setOpen(open) {
+        panel.setAttribute('data-open', open ? 'true' : 'false');
+        trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+
+      trigger.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const currentlyOpen = panel.getAttribute('data-open') === 'true';
+        setOpen(!currentlyOpen);
       });
 
-      syncSortUi();
-      sortRow.appendChild(sortHeader);
-      sortRow.appendChild(sortSelect);
-      footer.appendChild(sortRow);
+      container.appendChild(trigger);
+      container.appendChild(panel);
+
+      instances.push({ container: container, setOpen: setOpen });
+      return container;
     }
-
-    panel.appendChild(footer);
-
-    function setOpen(open) {
-      panel.setAttribute('data-open', open ? 'true' : 'false');
-      trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-
-    trigger.addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      const currentlyOpen = panel.getAttribute('data-open') === 'true';
-      setOpen(!currentlyOpen);
-    });
 
     document.addEventListener('click', function (ev) {
-      if (!container.contains(ev.target)) {
-        setOpen(false);
-      }
+      instances.forEach(function (instance) {
+        if (!instance.container.contains(ev.target)) {
+          instance.setOpen(false);
+        }
+      });
     });
 
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape') {
-        setOpen(false);
+        instances.forEach(function (instance) {
+          instance.setOpen(false);
+        });
       }
     });
 
-    container.appendChild(trigger);
-    container.appendChild(panel);
+    if (userMenuDropdowns.length > 0) {
+      userMenuDropdowns.forEach(function (userMenuDropdown, index) {
+        const container = buildInstance(userMenuDropdown, index);
+        const instance = instances[instances.length - 1];
 
-    if (userMenuDropdown) {
-      // Place natively inside GLPI's user dropdown menu right after the language switcher
-      // (or right before "My settings" if the language row is absent).
-      const langIcon = userMenuDropdown.querySelector('.ti-language');
-      const langItem = langIcon ? langIcon.closest('.dropdown-item') : null;
-      const prefLink = userMenuDropdown.querySelector('a[href*="preference.php"]');
+        // Place natively inside GLPI's user dropdown menu right after the language switcher
+        // (or right before "My settings" if the language row is absent).
+        const langIcon = userMenuDropdown.querySelector('.ti-language');
+        const langItem = langIcon ? langIcon.closest('.dropdown-item') : null;
+        const prefLink = userMenuDropdown.querySelector('a[href*="preference.php"]');
 
-      if (langItem && langItem.parentNode === userMenuDropdown) {
-        userMenuDropdown.insertBefore(container, langItem.nextSibling);
-      } else if (prefLink && prefLink.parentNode === userMenuDropdown) {
-        userMenuDropdown.insertBefore(container, prefLink);
-      } else {
-        userMenuDropdown.appendChild(container);
-      }
+        if (langItem && langItem.parentNode === userMenuDropdown) {
+          userMenuDropdown.insertBefore(container, langItem.nextSibling);
+        } else if (prefLink && prefLink.parentNode === userMenuDropdown) {
+          userMenuDropdown.insertBefore(container, prefLink);
+        } else {
+          userMenuDropdown.appendChild(container);
+        }
 
-      const outerDropdown = userMenuDropdown.closest('.dropdown');
-      if (outerDropdown) {
-        outerDropdown.addEventListener('hide.bs.dropdown', function () {
-          setOpen(false);
-        });
-      }
+        const outerDropdown = userMenuDropdown.closest('.dropdown');
+        if (outerDropdown) {
+          outerDropdown.addEventListener('hide.bs.dropdown', function () {
+            instance.setOpen(false);
+          });
+        }
+      });
       return;
     }
 
+    const container = buildInstance(null, 0);
     const topbarSlot =
       document.querySelector('header.navbar .navbar-nav.flex-row:not(.user-menu)') ||
       document.querySelector('header.navbar .ms-auto') ||

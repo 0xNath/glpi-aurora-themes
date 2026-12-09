@@ -1,9 +1,16 @@
 /*
  * Aurora Themes for GLPI 11 & 12 — Smooth Micro-Interactions
  *
- * Uses GPU-composited properties (transform, opacity) and crisp easing curves.
+ * Uses GPU-composited properties (translate, scale, opacity) and crisp easing curves.
  * Automatically disabled when the user prefers reduced motion or toggles
  * animations off in the Aurora quick-switcher.
+ *
+ * Entrance keyframes animate the individual `translate` / `scale` properties, never
+ * `transform`, and use `animation-fill-mode: backwards`: Popper (GLPI dropdowns,
+ * search criteria, export menus) positions menus with an inline `transform`, which a
+ * running or filled `transform` animation would override (menus jumping to the
+ * top-left corner), and a filled transform would leave every animated element as a
+ * containing block for its `position: fixed` descendants.
  */
 
 :root {
@@ -16,33 +23,35 @@
 @keyframes aurora-fade-up {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    translate: 0 8px;
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    translate: 0 0;
   }
 }
 
 @keyframes aurora-pop-in {
   from {
     opacity: 0;
-    transform: scale(0.97) translateY(-4px);
+    scale: 0.97;
+    translate: 0 -4px;
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    scale: 1;
+    translate: 0 0;
   }
 }
 
 @keyframes aurora-slide-in-right {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    translate: 16px 0;
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    translate: 0 0;
   }
 }
 
@@ -79,7 +88,7 @@
 /* Gentle entrance for dashboard cards and ticket timeline entries */
 :root:not([data-aurora-animations="off"]) .dashboard .grid-stack-item-content,
 :root:not([data-aurora-animations="off"]) .itil-timeline .timeline-item {
-  animation: aurora-fade-up var(--aurora-duration-slow) var(--aurora-ease) both;
+  animation: aurora-fade-up var(--aurora-duration-slow) var(--aurora-ease) backwards;
 }
 
 /* Buttons & tactile feedback */
@@ -119,7 +128,7 @@
 /* Dropdowns, popovers & modals */
 :root:not([data-aurora-animations="off"]) .dropdown-menu.show,
 :root:not([data-aurora-animations="off"]) .modal.show .modal-dialog {
-  animation: aurora-pop-in var(--aurora-duration-base) var(--aurora-ease) both;
+  animation: aurora-pop-in var(--aurora-duration-base) var(--aurora-ease) backwards;
 }
 
 /* Tables */
@@ -140,7 +149,7 @@
 /* Alerts & toasts */
 :root:not([data-aurora-animations="off"]) .toast.show,
 :root:not([data-aurora-animations="off"]) .toast-container .toast {
-  animation: aurora-slide-in-right var(--aurora-duration-slow) var(--aurora-ease) both;
+  animation: aurora-slide-in-right var(--aurora-duration-slow) var(--aurora-ease) backwards;
 }
 
 /* Respect OS reduced-motion preference & explicit user toggle */

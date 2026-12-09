@@ -835,5 +835,174 @@ assertTrue(is_file($sweepDir . '/custom-corp.scss'), 'Uninstall must NEVER delet
 @unlink($sweepDir . '/custom-corp.scss');
 @rmdir($sweepDir);
 
+// 16. UI audit regressions (GLPI 12 walk-through of every page with each palette)
+$animCss = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-animations.css');
+$switcherCss = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-switcher.css');
+$designCss = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-design.css');
+$switcherJs = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-switcher.js');
+$designCssNoComments = (string) preg_replace('#/\*.*?\*/#s', '', $designCss);
+$animCssNoComments = (string) preg_replace('#/\*.*?\*/#s', '', $animCss);
+
+// Popper positions GLPI dropdowns with an inline `transform`: a keyframe animating
+// `transform` (or a filled one) moved the search-criteria menu to the top-left corner.
+preg_match_all('/@keyframes\s+[\w-]+\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/s', $animCssNoComments, $keyframeBlocks);
+assertTrue(count($keyframeBlocks[0]) >= 3, 'aurora-animations.css must define its entrance keyframes');
+foreach ($keyframeBlocks[0] as $block) {
+    assertTrue(
+        !preg_match('/(^|[\s;{])transform\s*:/', $block),
+        'Aurora keyframes must animate translate/scale, never transform (overrides Popper dropdown positioning): ' . strtok($block, '{')
+    );
+}
+assertTrue(
+    !preg_match('/animation\s*:[^;]*\bboth\b/', $animCssNoComments . $switcherCss),
+    'Aurora entrance animations must not use fill-mode both (filled transforms break Popper menus and fixed descendants)'
+);
+
+// Links: zero-specificity root so components (.btn-secondary links, Leaflet, FullCalendar) keep their colors.
+assertTrue(
+    !preg_match('/:root\[data-glpi-theme\^="aurora-"\]\s+a\s*[{:,]/', $designCssNoComments),
+    'aurora-design.css must not style bare links with :root[...] specificity (beats a.btn colors)'
+);
+assertTrue(str_contains($designCss, ':where(:root[data-glpi-theme^="aurora-"]) a {'), 'aurora-design.css must style links through :where()');
+
+// Neutral-button foreground must never apply to colored buttons (topbar "+ Add", search "Search").
+assertTrue(
+    !preg_match('/header\.navbar \.btn\s*,/', $designCssNoComments) && !preg_match('/\.topbar \.btn\s*,/', $designCssNoComments),
+    'Topbar icon color must not target every .btn (made the .btn-primary "+ Add" label unreadable)'
+);
+assertTrue(
+    !preg_match('/\]\s*\.btn-icon\s*[,{]/', $designCssNoComments) && !preg_match('/\.search-controls \.btn\s*[,{]/', $designCssNoComments),
+    'Icon color must not target every .btn-icon / search control button (overrides colored and checked buttons)'
+);
+
+// Table striping: Tabler stripes even rows; painting odd rows too tinted every row.
+assertTrue(
+    !preg_match('/tr:nth-of-type\(odd\)\s*>\s*\*\s*\{[^}]*background/s', $designCssNoComments),
+    'aurora-design.css must not paint odd rows on top of Tabler striping'
+);
+
+// Checkboxes must not turn into circles (indistinguishable from radio buttons); switches keep their pill.
+assertTrue(
+    (bool) preg_match('/\.form-check-input\[type="checkbox"\]:not\(\.form-switch \*\)\s*\{[^}]*border-radius\s*:\s*0\.3em/s', $designCss),
+    'aurora-design.css must give checkboxes (not switches) a small corner radius'
+);
+
+// Expanded sidebar: one accent bar, no rounded brackets, palette active colors.
+assertTrue(
+    !str_contains($designCssNoComments, 'inset 3px 0 0'),
+    'Sidebar active item must not add an inset bar next to GLPI border-left (double bar)'
+);
+assertTrue(
+    str_contains($designCss, 'body:not(.navbar-collapsed) .sidebar #navbar-menu .nav-item .nav-link:is(.active, .show) + .dropdown-menu .dropdown-item.active'),
+    'aurora-design.css must restyle the expanded sidebar sub-items with GLPI #navbar-menu specificity'
+);
+
+// Dark palettes: readable text on pastel accents and on GLPI hardcoded colors.
+foreach (['--tblr-success-fg', '--tblr-info-fg', '--tblr-warning-fg', '--tblr-danger-fg', '--tblr-red', '--tblr-blue', '--tblr-icon-color'] as $token) {
+    assertTrue(str_contains($designCss, $token . ':'), "aurora-design.css must define {$token} for dark Aurora palettes");
+}
+assertTrue(
+    (bool) preg_match('/\[data-glpi-theme-dark="1"\] \.alert-important[^{]*\{[^}]*color\s*:\s*var\(--aurora-on-accent\)/s', $designCss),
+    'Dark Aurora palettes must use dark text on .alert-important pastel backgrounds'
+);
+assertTrue(
+    str_contains($designCss, '.closed, .solved, .observe, .canceled') && str_contains($designCss, '.table-light') && str_contains($designCss, '.bg-dark-lt'),
+    'Dark Aurora palettes must re-tint GLPI black/navy status icons, .table-light rows and .bg-dark-lt badges'
+);
+assertTrue(
+    !preg_match('/\.fileupload_info\s*\{[^}]*dashed/s', $designCssNoComments),
+    'The upload info block inside the dropzone must not get a second dashed border'
+);
+assertTrue(
+    str_contains($designCss, '.form-control:is(.content-editable-h1, .content-editable-h2)'),
+    'Form editor inline titles must stay transparent'
+);
+assertTrue(
+    str_contains($designCss, '--glpi-logo: var(--glpi-logo-dark);') && str_contains($designCss, '[data-aurora-sidebar-tone="light"]'),
+    'Light sidebars (Latte, light Company Brand) must use the dark GLPI logo'
+);
+assertTrue(str_contains($designCss, '--fc-today-bg-color') && str_contains($designCss, '.fc-event a'), 'FullCalendar must follow the palette');
+
+// Switcher: GLPI 12 renders a mobile (d-lg-none) and a desktop user menu; mount in both.
+assertTrue(
+    str_contains($switcherJs, 'function findUserMenuDropdowns()')
+    && str_contains($switcherJs, 'querySelectorAll(selector)')
+    && !str_contains($switcherJs, 'findUserMenuDropdown()'),
+    'aurora-switcher.js must mount a switcher in every GLPI user menu (the first one is hidden on desktop)'
+);
+assertTrue(str_contains($switcherJs, 'data-aurora-sidebar-tone'), 'aurora-switcher.js must flag the sidebar tone for the logo');
+foreach (['aurora-switcher.js', 'aurora-list-sort.js', 'aurora-config.js'] as $jsFile) {
+    $jsCode = (string) preg_replace('#/\*.*?\*/|//[^\n]*#s', '', (string) file_get_contents(dirname(__DIR__) . "/public/{$jsFile}"));
+    assertTrue(!str_contains($jsCode, 'innerHTML') && !str_contains($jsCode, 'eval('), "{$jsFile} must stay CSP-safe");
+}
+
+// Section 9 & dark-mode safety checks
+assertTrue(
+    !str_contains($designCssNoComments, '--tblr-bg-surface-tertiary: var(--tblr-bg-surface-secondary);'),
+    'aurora-design.css must not clobber --tblr-bg-surface-tertiary on dark palettes'
+);
+assertTrue(
+    str_contains($designCss, '.text-dark:not(.bg-primary, .bg-success, .bg-info, .bg-warning')
+    && str_contains($designCss, '.bg-white:not(.badge)'),
+    'aurora-design.css must protect solid accent badges with .text-dark and theme .bg-white in dark mode'
+);
+foreach ([
+    '.home-tickets-tabs',
+    '.home-search::placeholder',
+    '.loading-card .fa-spin',
+    '.card-error',
+    '.markdown_content',
+    '.marketplace .right-panel .plugins .plugin',
+    '#impact_tools',
+    '#network_container.fullscreen',
+    '.log-viewer .log-entries .log_entry:hover',
+    '.user-mention',
+    '.sortable-rules .sortable-placeholder',
+    '.faqadd_entries',
+    '.boxnote',
+] as $surfaceSelector) {
+    assertTrue(str_contains($designCss, $surfaceSelector), "aurora-design.css must theme {$surfaceSelector}");
+}
+
+// Plugin tabs carry an icon like every native GLPI tab.
+foreach (['EntityTab', 'ProfileTab', 'PreferenceTab'] as $tabClass) {
+    $tabSrc = (string) file_get_contents(dirname(__DIR__) . "/src/{$tabClass}.php");
+    assertTrue(
+        str_contains($tabSrc, "public const TAB_ICON = 'ti ti-palette';")
+        && str_contains($tabSrc, 'self::createTabEntry(self::getTypeName(), 0, null, self::TAB_ICON)'),
+        "{$tabClass} must render its tab label with createTabEntry() and an icon"
+    );
+}
+
+// Semantic colors used as button/badge/alert backgrounds AND as text on surfaces.
+foreach ($staticPalettes as $id => $meta) {
+    $v = $parseHexVars((string) file_get_contents($palettesDir . '/' . $meta['file']));
+    $isDark = str_contains((string) file_get_contents($palettesDir . '/' . $meta['file']), '$is-dark: true;');
+    foreach (['--tblr-success', '--tblr-info', '--tblr-warning', '--tblr-danger'] as $token) {
+        $color = $v[$token] ?? '#000000';
+        if ($isDark) {
+            // Dark palettes: pastel accents carry --aurora-on-accent (= --tblr-dark) text.
+            $ratio = $wcagRatio($color, $v['--tblr-dark'] ?? '#ffffff');
+            assertTrue($ratio >= 4.5, "{$id}: {$token} ({$color}) vs on-accent --tblr-dark must be >= 4.5:1 (got " . round($ratio, 2) . ')');
+        } else {
+            // Light palettes: white text on the accent and accent text on white surfaces.
+            $ratio = $wcagRatio($color, '#ffffff');
+            assertTrue($ratio >= 4.5, "{$id}: {$token} ({$color}) vs white must be >= 4.5:1 (got " . round($ratio, 2) . ')');
+        }
+    }
+    $activeRatio = $wcagRatio($v['--glpi-mainmenu-active-fg'] ?? '#000000', $v['--glpi-mainmenu-bg'] ?? '#000000');
+    assertTrue($activeRatio >= 4.5, "{$id}: mainmenu-active-fg vs mainmenu-bg must be >= 4.5:1 (got " . round($activeRatio, 2) . ')');
+}
+$lightCompany = $parseHexVars($lightScss);
+foreach (['--tblr-success', '--tblr-info', '--tblr-warning', '--tblr-danger'] as $token) {
+    $ratio = $wcagRatio($lightCompany[$token] ?? '#ffffff', '#ffffff');
+    assertTrue($ratio >= 4.5, "company-light: {$token} vs white must be >= 4.5:1 (got " . round($ratio, 2) . ')');
+}
+$darkCompany = $parseHexVars($darkScss);
+foreach (['--tblr-success', '--tblr-info', '--tblr-warning', '--tblr-danger'] as $token) {
+    $ratio = $wcagRatio($darkCompany[$token] ?? '#000000', $darkCompany['--tblr-dark'] ?? '#ffffff');
+    assertTrue($ratio >= 4.5, "company-dark: {$token} vs --tblr-dark must be >= 4.5:1 (got " . round($ratio, 2) . ')');
+}
+
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

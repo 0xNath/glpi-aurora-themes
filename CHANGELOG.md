@@ -7,6 +7,31 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **Comprehensive GLPI 11 & 12 UI audit & dark/light polish** (`aurora-animations.css`,
+  `aurora-design.css`, `aurora-switcher.css`, `aurora-switcher.js`, `aurora-latte.scss`,
+  `aurora-palettes.css`, `EntityTab.php`, `ProfileTab.php`, `PreferenceTab.php`,
+  `ThemeResolver.php`):
+  - Entrance keyframes (`aurora-fade-up`, `aurora-pop-in`, `aurora-slide-in-right`) now
+    animate individual `translate` / `scale` properties with `animation-fill-mode: backwards`
+    so Popper dropdown positioning and `position: fixed` descendants never jump.
+  - Switched bare link styling to zero-specificity `:where()`, scoped topbar and search
+    toolbar icon colors away from colored/checked buttons, restored Tabler zebra striping,
+    and gave non-switch checkboxes a small corner radius instead of circles.
+  - Aligned expanded sidebar items with GLPI's single left border bar and active sub-item
+    tokens, swapped the white GLPI logo to the dark variant on light sidebars (`aurora-latte`
+    and light Company Brand via `data-aurora-sidebar-tone`), and added `ti ti-palette` tab
+    icons to `EntityTab`, `ProfileTab`, and `PreferenceTab`.
+  - Fixed dark-theme readability on pastel accents (`--tblr-*-fg`, `.alert-important`, solid
+    badges/ribbons while preserving `.badge.bg-warning.text-dark` / `.bg-info.text-dark`),
+    GLPI ITIL/validation status colors, `.table-light`, `.bg-dark-lt`, `.bg-white`,
+    `.fileupload_info`, Form Editor inline headings, FullCalendar, Helpdesk Home tabs/search,
+    Dashboards, Marketplace cards, Impact Analysis, Log Viewer, Rich Text mentions/tags,
+    Rules drag placeholders, and legacy FAQ/Notepad blocks.
+  - Raised `--tblr-success`, `--tblr-info`, and `--tblr-warning` contrast in `aurora-latte`
+    and light Company Brand SCSS to >= 4.5:1 WCAG AA, and mounted `aurora-switcher.js` in both
+    mobile (`d-lg-none`) and desktop GLPI 12 user menus with synchronized state.
+
 ## [1.3.0] - 2026-12-09
 
 ### Added

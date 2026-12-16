@@ -97,10 +97,10 @@
 }
 
 /* ==========================================================================
-   2. Topbar & Global Search (Translucent Glass + Crisp Icons)
+   2. Topbar, Horizontal Nav & Global Search
    ========================================================================== */
-:root[data-glpi-theme^="aurora-"] header.navbar,
-:root[data-glpi-theme^="aurora-"] .topbar {
+:root[data-glpi-theme^="aurora-"] header.navbar:not(.topbar),
+:root[data-glpi-theme^="aurora-"] .secondary-bar {
   background-color: color-mix(in srgb, var(--tblr-bg-surface) 92%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -108,19 +108,75 @@
   box-shadow: 0 1px 0 var(--tblr-border-color-translucent);
 }
 
+/* Horizontal topbar navigation: uses the main-menu tokens without backdrop-filter
+   so sticky positioning does not trap dropdown menus behind .secondary-bar. */
+:root[data-glpi-theme^="aurora-"] header.navbar.topbar,
+:root[data-glpi-theme^="aurora-"] .topbar {
+  background-color: var(--glpi-mainmenu-bg);
+  color: var(--glpi-mainmenu-fg);
+  border-bottom: 1px solid var(--tblr-border-color);
+  --tblr-navbar-color: var(--glpi-mainmenu-fg);
+  --bs-navbar-color: var(--glpi-mainmenu-fg);
+  --tblr-navbar-hover-color: var(--glpi-mainmenu-fg);
+  --bs-navbar-hover-color: var(--glpi-mainmenu-fg);
+  --tblr-navbar-active-color: var(--glpi-mainmenu-active-fg);
+  --bs-navbar-active-color: var(--glpi-mainmenu-active-fg);
+}
+
+:root[data-glpi-theme^="aurora-"] .topbar .nav-link {
+  color: var(--glpi-mainmenu-fg);
+  border-radius: 0.55rem;
+  font-weight: 500;
+}
+
+:root[data-glpi-theme^="aurora-"] .topbar .nav-link:hover,
+:root[data-glpi-theme^="aurora-"] .topbar .nav-link:focus-visible,
+:root[data-glpi-theme^="aurora-"] .topbar .nav-item.show > .nav-link {
+  background-color: var(--aurora-hover-bg);
+  color: var(--glpi-mainmenu-fg);
+}
+
+:root[data-glpi-theme^="aurora-"] .topbar .nav-link.active,
+:root[data-glpi-theme^="aurora-"] .topbar .nav-item.active > .nav-link {
+  background-color: var(--glpi-mainmenu-active-bg);
+  color: var(--glpi-mainmenu-active-fg);
+  font-weight: 600;
+}
+
+:root[data-glpi-theme^="aurora-"] .topbar .trigger-fuzzy,
+:root[data-glpi-theme^="aurora-"] .topbar .btn-ghost-secondary,
+:root[data-glpi-theme^="aurora-"] .topbar .user-menu-dropdown-toggle,
+:root[data-glpi-theme^="aurora-"] .topbar .navbar-toggler {
+  color: var(--glpi-mainmenu-fg);
+}
+
+:root[data-glpi-theme^="aurora-"] .topbar .trigger-fuzzy:hover,
+:root[data-glpi-theme^="aurora-"] .topbar .btn-ghost-secondary:hover,
+:root[data-glpi-theme^="aurora-"] .topbar .user-menu-dropdown-toggle:hover,
+:root[data-glpi-theme^="aurora-"] .topbar .navbar-toggler:hover {
+  background-color: var(--aurora-hover-bg);
+  color: var(--glpi-mainmenu-fg);
+}
+
+:root[data-glpi-theme="aurora-latte"] .topbar.navbar-dark .navbar-toggler-icon,
+:root[data-glpi-theme^="aurora-"][data-aurora-sidebar-tone="light"] .topbar.navbar-dark .navbar-toggler-icon {
+  filter: invert(1);
+}
+
 /* Neutral topbar buttons only: colored buttons (the "+ Add" .btn-primary context link,
    outline/ghost color variants) keep their own foreground. */
-:root[data-glpi-theme^="aurora-"] header.navbar .btn:not([class*="btn-primary"], [class*="btn-success"], [class*="btn-info"], [class*="btn-warning"], [class*="btn-danger"], .btn-secondary, [class*="btn-outline-"]:not(.btn-outline-secondary), [class*="btn-ghost-"]:not(.btn-ghost-secondary)),
-:root[data-glpi-theme^="aurora-"] .topbar .btn:not([class*="btn-primary"], [class*="btn-success"], [class*="btn-info"], [class*="btn-warning"], [class*="btn-danger"], .btn-secondary, [class*="btn-outline-"]:not(.btn-outline-secondary), [class*="btn-ghost-"]:not(.btn-ghost-secondary)),
-:root[data-glpi-theme^="aurora-"] .topbar .nav-link,
+:root[data-glpi-theme^="aurora-"] header.navbar:not(.topbar) .btn:not([class*="btn-primary"], [class*="btn-success"], [class*="btn-info"], [class*="btn-warning"], [class*="btn-danger"], .btn-secondary, [class*="btn-outline-"]:not(.btn-outline-secondary), [class*="btn-ghost-"]:not(.btn-ghost-secondary)),
+:root[data-glpi-theme^="aurora-"] .secondary-bar .btn:not([class*="btn-primary"], [class*="btn-success"], [class*="btn-info"], [class*="btn-warning"], [class*="btn-danger"], .btn-secondary, [class*="btn-outline-"]:not(.btn-outline-secondary), [class*="btn-ghost-"]:not(.btn-ghost-secondary)),
 :root[data-glpi-theme^="aurora-"] .breadcrumb-item,
 :root[data-glpi-theme^="aurora-"] .breadcrumb-item a {
   color: var(--aurora-icon-fg);
 }
 
 :root[data-glpi-theme^="aurora-"] .global-search input,
-:root[data-glpi-theme^="aurora-"] header.navbar input[type="search"],
-:root[data-glpi-theme^="aurora-"] header.navbar input[type="text"] {
+:root[data-glpi-theme^="aurora-"] header.navbar:not(.topbar) input[type="search"],
+:root[data-glpi-theme^="aurora-"] header.navbar:not(.topbar) input[type="text"],
+:root[data-glpi-theme^="aurora-"] .secondary-bar input[type="search"],
+:root[data-glpi-theme^="aurora-"] .secondary-bar input[type="text"] {
   background-color: var(--glpi-search-bg, var(--tblr-input-bg));
   color: var(--glpi-search-fg, var(--tblr-body-color));
   border-color: var(--glpi-search-border-color, var(--tblr-input-border-color));
@@ -173,7 +229,8 @@
 }
 
 :root[data-glpi-theme^="aurora-"] .navbar-vertical .dropdown-menu,
-:root[data-glpi-theme^="aurora-"] .navbar-collapsed #navbar-menu .dropdown-menu {
+:root[data-glpi-theme^="aurora-"] .navbar-collapsed #navbar-menu .dropdown-menu,
+:root[data-glpi-theme^="aurora-"] .topbar .dropdown-menu {
   background-color: var(--tblr-dropdown-bg) !important;
   color: var(--tblr-dropdown-link-color) !important;
   border: 1px solid var(--tblr-border-color);
@@ -181,15 +238,22 @@
   box-shadow: var(--aurora-card-shadow);
 }
 
-:root[data-glpi-theme^="aurora-"] .navbar-vertical .dropdown-item {
+:root[data-glpi-theme^="aurora-"] .navbar-vertical .dropdown-item,
+:root[data-glpi-theme^="aurora-"] .topbar .dropdown-item {
   color: var(--tblr-dropdown-link-color);
   border-radius: 0.45rem;
 }
 
 :root[data-glpi-theme^="aurora-"] .navbar-vertical .dropdown-item:hover,
-:root[data-glpi-theme^="aurora-"] .navbar-vertical .dropdown-item.active {
+:root[data-glpi-theme^="aurora-"] .navbar-vertical .dropdown-item.active,
+:root[data-glpi-theme^="aurora-"] .topbar .dropdown-item:hover,
+:root[data-glpi-theme^="aurora-"] .topbar .dropdown-item.active {
   background-color: var(--tblr-dropdown-link-hover-bg);
   color: var(--tblr-dropdown-link-hover-color);
+}
+
+:root[data-glpi-theme^="aurora-"] .topbar .dropdown-header {
+  color: var(--tblr-muted);
 }
 
 /* Collapsed vertical sidebar (70px wide): center menu icons cleanly instead of

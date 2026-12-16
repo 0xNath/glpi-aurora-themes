@@ -141,10 +141,18 @@ final class ThemeResolver
         }
 
         $sidebarFg = self::optionalHex((string) ($colors['sidebar_fg'] ?? ''));
+        $effectiveSidebarFg = '';
         if ($sidebarFg !== '') {
-            $vars['--glpi-mainmenu-fg'] = $sidebarFg;
+            $effectiveSidebarFg = $sidebarFg;
         } elseif ($sidebarBg !== '') {
-            $vars['--glpi-mainmenu-fg'] = self::contrastForeground($sidebarBg);
+            $effectiveSidebarFg = self::contrastForeground($sidebarBg);
+        }
+        if ($effectiveSidebarFg !== '') {
+            $vars['--glpi-mainmenu-fg'] = $effectiveSidebarFg;
+            $fgRgb = self::hexToRgb($effectiveSidebarFg);
+            if ($fgRgb !== null) {
+                $vars['--glpi-mainmenu-fg-muted'] = "rgba({$fgRgb}, 0.78)";
+            }
         }
 
         return $vars;
@@ -490,6 +498,7 @@ final class ThemeResolver
 
         $primaryRgb = self::hexToRgb($primary) ?? '59, 130, 246';
         $secondaryRgb = self::hexToRgb($secondary) ?? '99, 102, 241';
+        $sidebarFgRgb = self::hexToRgb($sidebarFg) ?? ($isDark ? '241, 245, 249' : '30, 41, 59');
         $primaryFg = self::contrastForeground($primary);
 
         $themeLabel = str_replace(['*/', "\r", "\n"], '', Settings::companyPaletteLabel(
@@ -525,6 +534,7 @@ final class ThemeResolver
 
   --glpi-mainmenu-bg: {$sidebarBg};
   --glpi-mainmenu-fg: {$sidebarFg};
+  --glpi-mainmenu-fg-muted: rgba({$sidebarFgRgb}, 0.78);
   --glpi-mainmenu-active-bg: rgba({$primaryRgb}, 0.18);
   --glpi-mainmenu-active-fg: {$primary};
   --glpi-helpdesk-header: {$sidebarBg};
@@ -578,6 +588,7 @@ SCSS;
 
         $primaryRgb = self::hexToRgb($primary) ?? '59, 130, 246';
         $secondaryRgb = self::hexToRgb($secondary) ?? '99, 102, 241';
+        $sidebarFgRgb = self::hexToRgb($sidebarFg) ?? ($isCompanyDark ? '241, 245, 249' : '30, 41, 59');
         $primaryFg = self::contrastForeground($primary);
         $bodySwatch = $isCompanyDark ? '#111827' : '#f4f6fa';
 
@@ -601,6 +612,7 @@ SCSS;
             "  --bs-link-hover-color: {$primary};",
             "  --glpi-mainmenu-bg: {$sidebarBg};",
             "  --glpi-mainmenu-fg: {$sidebarFg};",
+            "  --glpi-mainmenu-fg-muted: rgba({$sidebarFgRgb}, 0.78);",
             "  --glpi-mainmenu-active-bg: rgba({$primaryRgb}, 0.18);",
             "  --glpi-mainmenu-active-fg: {$primary};",
             "  --glpi-badge-bg: rgba({$primaryRgb}, 0.2);",

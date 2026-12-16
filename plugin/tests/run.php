@@ -1438,5 +1438,83 @@ assertTrue(
     'aurora-design.css must compute subtle warning backgrounds from the active palette, never hardcode #fdeccc'
 );
 
+// 21. Horizontal topbar layout custom theme tokens & CSS rules
+$colorVarsWithSidebar = ThemeResolver::buildColorVars([
+    'sidebar_bg' => '#1e293b',
+    'sidebar_fg' => '#e2e8f0',
+]);
+assertSame('#1e293b', $colorVarsWithSidebar['--glpi-mainmenu-bg'] ?? null, 'buildColorVars sets --glpi-mainmenu-bg');
+assertSame('#e2e8f0', $colorVarsWithSidebar['--glpi-mainmenu-fg'] ?? null, 'buildColorVars sets --glpi-mainmenu-fg');
+assertSame(
+    'rgba(226, 232, 240, 0.78)',
+    $colorVarsWithSidebar['--glpi-mainmenu-fg-muted'] ?? null,
+    'buildColorVars sets --glpi-mainmenu-fg-muted for horizontal topbar entity subtitle'
+);
+
+$colorVarsFallbackFg = ThemeResolver::buildColorVars([
+    'sidebar_bg' => '#ffffff',
+]);
+assertSame('#111827', $colorVarsFallbackFg['--glpi-mainmenu-fg'] ?? null, 'buildColorVars derives dark contrast fg on light sidebar_bg');
+assertSame(
+    'rgba(17, 24, 39, 0.78)',
+    $colorVarsFallbackFg['--glpi-mainmenu-fg-muted'] ?? null,
+    'buildColorVars derives --glpi-mainmenu-fg-muted from contrast foreground'
+);
+
+$companyScssHorizontal = ThemeResolver::renderCompanyScss([
+    'company_name'       => 'ACME',
+    'company_base_mode'  => 'light',
+    'company_primary'    => '#2563eb',
+    'company_secondary'  => '#0ea5e9',
+    'company_sidebar_bg' => '#0f172a',
+    'company_sidebar_fg' => '#f8fafc',
+]);
+assertTrue(
+    str_contains($companyScssHorizontal, '--glpi-mainmenu-fg-muted: rgba(248, 250, 252, 0.78);'),
+    'renderCompanyScss emits --glpi-mainmenu-fg-muted for horizontal topbar entity subtitle'
+);
+
+$runtimeCssHorizontal = ThemeResolver::renderRuntimeCss([
+    'source'       => 'user_custom',
+    'palette'      => 'aurora-nord',
+    'company_mode' => 'dark',
+    'company_vars' => [
+        '--glpi-mainmenu-bg' => '#0f172a',
+        '--glpi-mainmenu-fg' => '#f8fafc',
+    ],
+    'css_vars'     => $colorVarsWithSidebar,
+]);
+assertTrue(
+    str_contains($runtimeCssHorizontal, '--glpi-mainmenu-fg-muted: rgba(248, 250, 252, 0.78);'),
+    'renderRuntimeCss emits --glpi-mainmenu-fg-muted in company brand block'
+);
+assertTrue(
+    str_contains($runtimeCssHorizontal, '--glpi-mainmenu-fg-muted: rgba(226, 232, 240, 0.78);'),
+    'renderRuntimeCss emits --glpi-mainmenu-fg-muted in user custom override block'
+);
+
+foreach ([
+    'header.navbar:not(.topbar),',
+    '.secondary-bar {',
+    'header.navbar.topbar,',
+    'background-color: var(--glpi-mainmenu-bg);',
+    '.topbar .nav-link.active',
+    '.topbar .trigger-fuzzy',
+    '.topbar .user-menu-dropdown-toggle',
+    '.topbar.navbar-dark .navbar-toggler-icon',
+    '.topbar .dropdown-menu',
+    '.topbar .dropdown-item:hover',
+    '.topbar .dropdown-header',
+] as $horizontalSelector) {
+    assertTrue(
+        str_contains($designCssNoComments, $horizontalSelector),
+        "aurora-design.css must style horizontal layout selector {$horizontalSelector}"
+    );
+}
+assertTrue(
+    !preg_match('/header\.navbar,\s*\n?:root\[data-glpi-theme\^="aurora-"\] \.topbar\s*\{[^}]*--tblr-bg-surface/s', $designCssNoComments),
+    'aurora-design.css must not overwrite .topbar with --tblr-bg-surface'
+);
+
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

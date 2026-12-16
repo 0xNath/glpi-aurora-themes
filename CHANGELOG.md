@@ -7,6 +7,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **Horizontal topbar layout custom themes**: apply `--glpi-mainmenu-*` tokens cleanly on
+  GLPI's horizontal topbar (`header.navbar.topbar`), emit `--glpi-mainmenu-fg-muted` across
+  generated company/user/rule themes, isolate `.secondary-bar` glass styling, preserve
+  `.topbar .dropdown-menu` readability without a sticky `backdrop-filter` stacking trap,
+  and invert `.navbar-toggler-icon` on light topbar themes.
+
 ## [1.4.0] - 2026-12-09
 
 ### Added

@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-21
+
 ### Fixed
 - **Theme switcher hidden in GLPI modals and popups**: stop rendering the floating theme
   switcher button inside GLPI iframe modals (e.g. adding a category on the fly from a ticket,

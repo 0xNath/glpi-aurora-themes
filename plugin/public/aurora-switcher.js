@@ -345,6 +345,43 @@
 
   const initialState = hydrateTheme();
 
+  function isModalOrEmbeddedContext() {
+    try {
+      if (window.self !== window.top || Boolean(window.frameElement)) {
+        return true;
+      }
+    } catch (_err) {
+      return true;
+    }
+    if (document.body && document.body.classList && document.body.classList.contains('in_modal')) {
+      return true;
+    }
+    const loc = window.location || {};
+    const search = typeof loc.search === 'string' ? loc.search : '';
+    if (search) {
+      if (typeof URLSearchParams === 'function') {
+        try {
+          const params = new URLSearchParams(search);
+          if (
+            (params.has('_in_modal') && params.get('_in_modal') !== '0') ||
+            (params.has('popup') && params.get('popup') !== '0')
+          ) {
+            return true;
+          }
+        } catch (_err) {
+          // Ignore malformed query strings.
+        }
+      } else if (/[?&](?:_in_modal|popup)(?:=(?!0(?:&|$))[^&]*|(?=&|$))/i.test(search)) {
+        return true;
+      }
+    }
+    const pathname = typeof loc.pathname === 'string' ? loc.pathname : '';
+    if (/(^|\/)popup\.php$/i.test(pathname)) {
+      return true;
+    }
+    return false;
+  }
+
   function mountSwitcher() {
     if (document.querySelector('.aurora-switcher')) {
       return;
@@ -376,6 +413,10 @@
         }
       }
     };
+
+    if (isModalOrEmbeddedContext()) {
+      return;
+    }
 
     // GLPI 12 renders two user menus (a d-lg-none one for small screens and the desktop
     // one): mount one switcher per menu so it is reachable at every viewport width.
@@ -616,21 +657,23 @@
       return container;
     }
 
-    document.addEventListener('click', function (ev) {
-      instances.forEach(function (instance) {
-        if (!instance.container.contains(ev.target)) {
-          instance.setOpen(false);
+    function bindGlobalDismissListeners() {
+      document.addEventListener('click', function (ev) {
+        instances.forEach(function (instance) {
+          if (!instance.container.contains(ev.target)) {
+            instance.setOpen(false);
+          }
+        });
+      });
+
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') {
+          instances.forEach(function (instance) {
+            instance.setOpen(false);
+          });
         }
       });
-    });
-
-    document.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape') {
-        instances.forEach(function (instance) {
-          instance.setOpen(false);
-        });
-      }
-    });
+    }
 
     if (userMenuDropdowns.length > 0) {
       userMenuDropdowns.forEach(function (userMenuDropdown, index) {
@@ -658,21 +701,22 @@
           });
         }
       });
+      bindGlobalDismissListeners();
       return;
     }
 
-    const container = buildInstance(null, 0);
     const topbarSlot =
       document.querySelector('header.navbar .navbar-nav.flex-row:not(.user-menu)') ||
       document.querySelector('header.navbar .ms-auto') ||
       document.querySelector('.topbar .navbar-nav');
 
-    if (topbarSlot) {
-      topbarSlot.insertBefore(container, topbarSlot.firstChild);
-    } else {
-      container.classList.add('aurora-switcher--floating');
-      document.body.appendChild(container);
+    if (!topbarSlot) {
+      return;
     }
+
+    const container = buildInstance(null, 0);
+    topbarSlot.insertBefore(container, topbarSlot.firstChild);
+    bindGlobalDismissListeners();
   }
 
   if (document.readyState === 'loading') {

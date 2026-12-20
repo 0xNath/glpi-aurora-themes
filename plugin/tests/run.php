@@ -943,6 +943,15 @@ assertTrue(
     'aurora-switcher.js must mount a switcher in every GLPI user menu (the first one is hidden on desktop)'
 );
 assertTrue(str_contains($switcherJs, 'data-aurora-sidebar-tone'), 'aurora-switcher.js must flag the sidebar tone for the logo');
+assertTrue(
+    str_contains($switcherJs, 'function isModalOrEmbeddedContext()')
+    && !str_contains($switcherJs, 'aurora-switcher--floating'),
+    'aurora-switcher.js must suppress mounting in modals/popups and avoid the floating fallback'
+);
+assertTrue(
+    str_contains((string) file_get_contents(dirname(__DIR__) . '/public/aurora-switcher.css'), 'body.in_modal .aurora-switcher'),
+    'aurora-switcher.css must defensively hide any switcher inside body.in_modal'
+);
 foreach (['aurora-switcher.js', 'aurora-list-sort.js', 'aurora-config.js'] as $jsFile) {
     $jsCode = (string) preg_replace('#/\*.*?\*/|//[^\n]*#s', '', (string) file_get_contents(dirname(__DIR__) . "/public/{$jsFile}"));
     assertTrue(!str_contains($jsCode, 'innerHTML') && !str_contains($jsCode, 'eval('), "{$jsFile} must stay CSP-safe");

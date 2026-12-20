@@ -7,6 +7,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **Theme switcher hidden in GLPI modals and popups**: stop rendering the floating theme
+  switcher button inside GLPI iframe modals (e.g. adding a category on the fly from a ticket,
+  `?_in_modal=1`), `Html::popHeader()` popups, or pages without a user menu/topbar, while
+  still hydrating the active Aurora theme inside modals.
+
 ## [1.4.1] - 2026-12-16
 
 ### Fixed

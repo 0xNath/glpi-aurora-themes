@@ -15,6 +15,12 @@ use GlpiPlugin\Aurorathemes\Settings;
 
 \Session::checkRight('profile', UPDATE);
 
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    \Html::back();
+}
+
 $esc = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 $profileId = isset($_POST['profiles_id']) && is_numeric($_POST['profiles_id'])
@@ -22,7 +28,7 @@ $profileId = isset($_POST['profiles_id']) && is_numeric($_POST['profiles_id'])
     : 0;
 
 $profile = new \Profile();
-if ($profileId <= 0 || !$profile->getFromDB($profileId)) {
+if ($profileId <= 0 || !$profile->can($profileId, UPDATE)) {
     \Session::addMessageAfterRedirect($esc('Invalid GLPI profile.'), false, ERROR);
     \Html::back();
 }

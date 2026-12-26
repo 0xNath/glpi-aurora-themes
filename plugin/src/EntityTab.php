@@ -34,7 +34,11 @@ final class EntityTab extends CommonGLPI
 
     public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0): string
     {
-        return $item instanceof Entity && Session::haveRight('entity', READ)
+        if (!$item instanceof Entity) {
+            return '';
+        }
+        $entityId = (int) $item->getID();
+        return $entityId >= 0 && Session::haveRight('entity', READ) && Session::haveAccessToEntity($entityId)
             ? self::createTabEntry(self::getTypeName(), 0, null, self::TAB_ICON)
             : '';
     }
@@ -44,14 +48,16 @@ final class EntityTab extends CommonGLPI
         if (!$item instanceof Entity) {
             return false;
         }
-        self::show((int) $item->getID());
+        $entityId = (int) $item->getID();
+        if ($entityId < 0 || !Session::haveRight('entity', READ) || !Session::haveAccessToEntity($entityId)) {
+            return false;
+        }
+        self::show($entityId);
         return true;
     }
 
     private static function show(int $entityId): void
     {
-        global $CFG_GLPI;
-
         $esc = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $canEdit = Session::haveRight('entity', UPDATE) && Session::haveAccessToEntity($entityId);
         $disabledAttr = $canEdit ? '' : ' disabled';

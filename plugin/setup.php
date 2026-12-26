@@ -182,19 +182,19 @@ function plugin_init_aurorathemes(): void
 
         $palettesJson = json_encode(
             $clientPalettes,
-            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR
         );
 
         $resolvedJson = json_encode(
             $resolved,
-            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR
         );
 
         $resolvedListSort = Settings::resolveListSort($config, Settings::userListSort($uid));
         $resolvedListSort['ajaxUrl'] = rtrim($webDir, '/') . '/ajax/preference.php';
         $listSortJson = json_encode(
             $resolvedListSort,
-            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR
         );
 
         $themeCssHash = ThemeResolver::runtimeCssHash($resolved);

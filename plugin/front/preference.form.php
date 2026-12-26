@@ -20,6 +20,12 @@ use GlpiPlugin\Aurorathemes\Settings;
 
 \Session::checkLoginUser();
 
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    \Html::back();
+}
+
 $esc = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 $loginUid = (int) \Session::getLoginUserID();
@@ -33,10 +39,9 @@ if ($targetUserId <= 0) {
 }
 
 if ($targetUserId !== $loginUid) {
-    \Session::checkRight('user', UPDATE);
     $user = new \User();
-    if (!$user->getFromDB($targetUserId)) {
-        \Session::addMessageAfterRedirect($esc('Invalid GLPI user.'), false, ERROR);
+    if (!$user->can($targetUserId, UPDATE)) {
+        \Session::addMessageAfterRedirect($esc('You do not have permission to update Aurora Themes for this user.'), false, ERROR);
         \Html::back();
     }
 }
@@ -64,21 +69,31 @@ Settings::saveUserListSort($targetUserId, $listResult['pref']);
 
 if ($customResult !== null) {
     $theme = $customResult['theme'];
-    Settings::saveUserCustomTheme($targetUserId, $theme);
+    $wantsActivate = $theme['enabled'] && $theme['active'];
 
-    if ($theme['enabled'] && $theme['active']) {
+    if ($wantsActivate) {
         $prevPalette = Settings::userExplicitPalette($targetUserId);
-        Settings::recordUserPaletteTransition($targetUserId, $prevPalette, $theme['base_palette']);
-
         $user = new \User();
-        $user->update([
+        $updated = (bool) $user->update([
             'id'      => $targetUserId,
             'palette' => $theme['base_palette'],
         ]);
 
+        if (!$updated) {
+            $theme['active'] = false;
+            Settings::saveUserCustomTheme($targetUserId, $theme);
+            \Session::addMessageAfterRedirect($esc('Failed to apply custom theme palette.'), false, ERROR);
+            \Html::back();
+        }
+
+        Settings::saveUserCustomTheme($targetUserId, $theme);
+        Settings::recordUserPaletteTransition($targetUserId, $prevPalette, $theme['base_palette']);
+
         if ($targetUserId === $loginUid) {
             $_SESSION['glpipalette'] = $theme['base_palette'];
         }
+    } else {
+        Settings::saveUserCustomTheme($targetUserId, $theme);
     }
 }
 

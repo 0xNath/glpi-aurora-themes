@@ -26,6 +26,7 @@ use GlpiPlugin\Aurorathemes\WebsiteColorExtractor;
 \Session::checkLoginUser();
 
 header('Content-Type: application/json; charset=UTF-8');
+header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
@@ -58,4 +59,4 @@ if (!$result['ok']) {
     http_response_code(422);
 }
 
-echo json_encode($result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+echo json_encode($result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);

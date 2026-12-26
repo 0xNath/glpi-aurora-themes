@@ -32,7 +32,10 @@ final class ProfileTab extends CommonGLPI
 
     public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0): string
     {
-        return $item instanceof Profile && Session::haveRight('profile', READ)
+        if (!$item instanceof Profile) {
+            return '';
+        }
+        return (int) $item->getID() > 0 && Session::haveRight('profile', READ)
             ? self::createTabEntry(self::getTypeName(), 0, null, self::TAB_ICON)
             : '';
     }
@@ -42,14 +45,16 @@ final class ProfileTab extends CommonGLPI
         if (!$item instanceof Profile) {
             return false;
         }
-        self::show((int) $item->getID());
+        $profileId = (int) $item->getID();
+        if ($profileId <= 0 || !Session::haveRight('profile', READ)) {
+            return false;
+        }
+        self::show($profileId);
         return true;
     }
 
     private static function show(int $profileId): void
     {
-        global $CFG_GLPI;
-
         $esc = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $canEdit = Session::haveRight('profile', UPDATE);
         $disabledAttr = $canEdit ? '' : ' disabled';

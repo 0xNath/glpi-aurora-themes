@@ -15,6 +15,12 @@ use GlpiPlugin\Aurorathemes\Settings;
 
 \Session::checkRight('entity', UPDATE);
 
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    \Html::back();
+}
+
 $esc = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 $entityId = isset($_POST['entities_id']) && is_numeric($_POST['entities_id'])

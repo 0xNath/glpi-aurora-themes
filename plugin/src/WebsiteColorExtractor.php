@@ -33,6 +33,8 @@ final class WebsiteColorExtractor
     public const MAX_MANIFEST_BYTES = 65536;   // 64 KiB
     public const MAX_REDIRECTS = 3;
     public const MAX_STYLESHEETS = 2;
+    public const MAX_STYLESHEET_ATTEMPTS = 4;
+    public const MAX_EXTRACTION_SECONDS = 12.0;
     public const CONNECT_TIMEOUT = 4;
     public const TOTAL_TIMEOUT = 8;
 
@@ -171,7 +173,7 @@ final class WebsiteColorExtractor
             $url = 'https://' . $url;
         }
 
-        if (strlen($url) > 2048 || preg_match('/[\x00-\x1F\x7F]/', $url) === 1) {
+        if (strlen($url) > 2048 || preg_match('/[\x00-\x1F\x7F]/', $url) === 1 || str_contains($url, '\\')) {
             return ['ok' => false, 'error' => 'Invalid URL format.'];
         }
 
@@ -189,10 +191,11 @@ final class WebsiteColorExtractor
             return ['ok' => false, 'error' => 'URLs with embedded credentials are not allowed.'];
         }
 
-        $host = strtolower(trim((string) ($parts['host'] ?? ''), '.'));
-        if ($host === '' || str_contains($host, ' ')) {
+        $rawHost = (string) ($parts['host'] ?? '');
+        if ($rawHost === '' || str_contains($rawHost, ' ') || str_starts_with($rawHost, '.') || str_ends_with($rawHost, '.')) {
             return ['ok' => false, 'error' => 'Invalid hostname.'];
         }
+        $host = strtolower($rawHost);
 
         // Reject localhost and common internal suffixes before DNS resolution.
         if (
@@ -215,6 +218,11 @@ final class WebsiteColorExtractor
         if (filter_var($hostForIp, FILTER_VALIDATE_IP) !== false) {
             $ips = [$hostForIp];
         } else {
+            // Require a canonical multi-label DNS hostname (blocks single-label internal
+            // hosts and decimal/hex/octal/shorthand IPv4 encodings in proxy mode).
+            if (preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/', $host) !== 1) {
+                return ['ok' => false, 'error' => 'Invalid hostname.'];
+            }
             $ips = $dnsResolver !== null ? $dnsResolver($host) : self::resolveHostIps($host);
         }
 
@@ -246,7 +254,11 @@ final class WebsiteColorExtractor
      */
     public static function isPublicIp(string $ip): bool
     {
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+        $flags = FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE;
+        if (defined('FILTER_FLAG_GLOBAL_RANGE')) {
+            $flags |= FILTER_FLAG_GLOBAL_RANGE;
+        }
+        if (filter_var($ip, FILTER_VALIDATE_IP, $flags) === false) {
             return false;
         }
 
@@ -260,11 +272,39 @@ final class WebsiteColorExtractor
                     return false;
                 }
             }
+            return true;
         }
 
-        // Extra guard for IPv4-mapped IPv6 addresses (::ffff:127.0.0.1 etc.)
-        if (str_contains($ip, ':') && preg_match('/::ffff:(\d+\.\d+\.\d+\.\d+)$/i', $ip, $m) === 1) {
-            return self::isPublicIp($m[1]);
+        // IPv6 binary prefix checks: block NAT64, 6to4, Teredo, multicast, site-local,
+        // discard, SIIT, IPv4-compatible, and IPv4-mapped non-public addresses.
+        $bin = @inet_pton($ip);
+        if (!is_string($bin) || strlen($bin) !== 16) {
+            return false;
+        }
+
+        $b0 = ord($bin[0]);
+        $b1 = ord($bin[1]);
+        $zero8 = str_repeat("\x00", 8);
+        $zero12 = str_repeat("\x00", 12);
+
+        if (
+            str_starts_with($bin, "\x00\x64\xff\x9b" . $zero8) // 64:ff9b::/96 (NAT64 well-known)
+            || str_starts_with($bin, "\x00\x64\xff\x9b\x00\x01") // 64:ff9b:1::/48 (NAT64 local-use)
+            || str_starts_with($bin, "\x20\x02") // 2002::/16 (6to4)
+            || str_starts_with($bin, "\x20\x01\x00\x00") // 2001::/32 (Teredo)
+            || $b0 === 0xff // ff00::/8 (multicast)
+            || ($b0 === 0xfe && ($b1 & 0xc0) === 0xc0) // fec0::/10 (site-local)
+            || str_starts_with($bin, "\x01\x00\x00\x00\x00\x00\x00\x00") // 100::/64 (discard)
+            || str_starts_with($bin, $zero12) // ::/96 (IPv4-compatible / unspecified / loopback)
+            || str_starts_with($bin, "\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\x00\x00") // ::ffff:0:0:0/96 (SIIT)
+        ) {
+            return false;
+        }
+
+        // ::ffff:0:0/96 (IPv4-mapped IPv6): validate the embedded IPv4 address.
+        if (str_starts_with($bin, "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff")) {
+            $mappedV4 = inet_ntop(substr($bin, 12, 4));
+            return is_string($mappedV4) && self::isPublicIp($mappedV4);
         }
 
         return true;
@@ -288,6 +328,7 @@ final class WebsiteColorExtractor
      */
     public static function extractFromUrl(string $rawUrl): array
     {
+        $startedAt = microtime(true);
         $page = self::fetchSafe($rawUrl, self::MAX_HTML_BYTES);
         if (!$page['ok']) {
             return ['ok' => false, 'error' => $page['error'] ?? 'Could not fetch website.'];
@@ -320,17 +361,23 @@ final class WebsiteColorExtractor
             }
         }
 
-        // Fetch up to MAX_STYLESHEETS linked stylesheets (preferring main/theme/app CSS).
+        // Fetch up to MAX_STYLESHEETS linked stylesheets (with bounded attempts and wall-clock budget).
         $sheetHrefs = self::extractStylesheetHrefs($html);
         $fetchedSheets = 0;
+        $sheetAttempts = 0;
         foreach ($sheetHrefs as $href) {
-            if ($fetchedSheets >= self::MAX_STYLESHEETS) {
+            if (
+                $fetchedSheets >= self::MAX_STYLESHEETS
+                || $sheetAttempts >= self::MAX_STYLESHEET_ATTEMPTS
+                || (microtime(true) - $startedAt) >= self::MAX_EXTRACTION_SECONDS
+            ) {
                 break;
             }
             $sheetUrl = self::resolveRelativeUrl($finalUrl, $href);
             if ($sheetUrl === null) {
                 continue;
             }
+            $sheetAttempts++;
             $res = self::fetchSafe($sheetUrl, self::MAX_CSS_BYTES);
             if ($res['ok'] && is_string($res['body'] ?? null) && $res['body'] !== '') {
                 $cssBlobs[] = $res['body'];
@@ -447,36 +494,41 @@ final class WebsiteColorExtractor
                 }
             }
 
-            // 3b. Body background detection (light vs dark surface)
-            if (preg_match_all('/(?:^|(?<=[},]))\s*(?:body|html|:root)\s*\{([^}]*)\}/im', $cleanCss, $bodyMatches)) {
-                foreach ($bodyMatches[1] as $decl) {
-                    if (preg_match('/background(?:-color)?\s*:\s*([^;}\n]+)/i', $decl, $bgM)) {
-                        $hex = self::normalizeCssColor($bgM[1]);
-                        if ($hex !== null) {
-                            $bodyBgCandidates[] = $hex;
+            // 3b-3d. Single linear-time CSS rule pass (avoids overlapping-quantifier ReDoS).
+            if (preg_match_all('/([^{}]+)\{([^{}]*)\}/', $cleanCss, $rules, PREG_SET_ORDER)) {
+                foreach ($rules as $rule) {
+                    $selector = trim($rule[1]);
+                    $decl = $rule[2];
+                    if ($selector === '' || $decl === '') {
+                        continue;
+                    }
+
+                    // 3b. Body background detection (light vs dark surface)
+                    if (preg_match('/^(?:body|html|:root)$/i', $selector) === 1) {
+                        if (preg_match('/background(?:-color)?\s*:\s*([^;\n]+)/i', $decl, $bgM)) {
+                            $hex = self::normalizeCssColor($bgM[1]);
+                            if ($hex !== null) {
+                                $bodyBgCandidates[] = $hex;
+                            }
                         }
                     }
-                }
-            }
 
-            // 3c. Header / navbar background detection (for sidebar_bg)
-            if (preg_match_all('/(?:^|(?<=[},]))\s*[^{}]*(?:\bheader\b|\bnav\b|\.navbar|\.topbar|\.site-header)[^{]*\{([^}]*)\}/im', $cleanCss, $navMatches)) {
-                foreach ($navMatches[1] as $decl) {
-                    if (preg_match('/background(?:-color)?\s*:\s*([^;}\n]+)/i', $decl, $bgM)) {
-                        $hex = self::normalizeCssColor($bgM[1]);
-                        if ($hex !== null) {
-                            $navBgCandidates[] = $hex;
-                            $addScore($hex, 20);
+                    // 3c. Header / navbar background detection (for sidebar_bg)
+                    if (preg_match('/(?:\bheader\b|\bnav\b|\.navbar|\.topbar|\.site-header)/i', $selector) === 1) {
+                        if (preg_match('/background(?:-color)?\s*:\s*([^;\n]+)/i', $decl, $bgM)) {
+                            $hex = self::normalizeCssColor($bgM[1]);
+                            if ($hex !== null) {
+                                $navBgCandidates[] = $hex;
+                                $addScore($hex, 20);
+                            }
                         }
                     }
-                }
-            }
 
-            // 3d. Buttons / primary CTA / link accents
-            if (preg_match_all('/(?:^|(?<=[},]))\s*[^{}]*(?:\.btn-primary|\bbutton\b|\.cta|\ba\b)[^{]*\{([^}]*)\}/im', $cleanCss, $ctaMatches)) {
-                foreach ($ctaMatches[1] as $decl) {
-                    foreach (self::extractAllColors($decl) as $hex) {
-                        $addScore($hex, 18);
+                    // 3d. Buttons / primary CTA / link accents
+                    if (preg_match('/(?:\.btn-primary|\bbutton\b|\.cta|\ba\b)/i', $selector) === 1) {
+                        foreach (self::extractAllColors($decl) as $hex) {
+                            $addScore($hex, 18);
+                        }
                     }
                 }
             }
@@ -650,7 +702,9 @@ final class WebsiteColorExtractor
                 $prop = strtolower(self::extractHtmlAttr($tag, 'property') ?? '');
                 $name = strtolower(self::extractHtmlAttr($tag, 'name') ?? '');
                 if ($prop === 'og:site_name' || $name === 'application-name') {
-                    $content = trim(html_entity_decode(self::extractHtmlAttr($tag, 'content') ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                    $rawContent = html_entity_decode(self::extractHtmlAttr($tag, 'content') ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    $cleanContent = function_exists('mb_scrub') ? mb_scrub($rawContent, 'UTF-8') : (iconv('UTF-8', 'UTF-8//IGNORE', $rawContent) ?: '');
+                    $content = trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', $cleanContent));
                     if ($content !== '') {
                         return mb_substr($content, 0, 60);
                     }
@@ -659,7 +713,9 @@ final class WebsiteColorExtractor
         }
 
         if (preg_match('/<title\b[^>]*>(.*?)<\/title>/is', $html, $m) === 1) {
-            $title = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
+            $rawTitle = html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $cleanTitle = function_exists('mb_scrub') ? mb_scrub($rawTitle, 'UTF-8') : (iconv('UTF-8', 'UTF-8//IGNORE', $rawTitle) ?: '');
+            $title = trim((string) (preg_replace('/[\x00-\x1F\x7F\s]+/', ' ', $cleanTitle) ?? ''));
             if ($title !== '') {
                 $segments = preg_split('/\s+(?:\||—|–|-|·)\s+/u', $title);
                 if (is_array($segments) && $segments !== []) {
@@ -903,7 +959,7 @@ final class WebsiteColorExtractor
                     $curlOpts[CURLOPT_PROXYUSERPWD] = $proxy['user'] . ':' . $proxy['pass'];
                     $curlOpts[CURLOPT_PROXYAUTH] = CURLAUTH_ANY;
                 }
-            } elseif ($ip !== '') {
+            } elseif ($ip !== '' && filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) === false) {
                 $ipFormatted = str_contains($ip, ':') ? "[{$ip}]" : $ip;
                 $curlOpts[CURLOPT_RESOLVE] = ["{$host}:{$port}:{$ipFormatted}"];
             }
@@ -918,7 +974,10 @@ final class WebsiteColorExtractor
 
             // CURLE_WRITE_ERROR (23) is expected when we intentionally stop at $maxBytes.
             if ($ok === false && $errno !== CURLE_WRITE_ERROR) {
-                return ['ok' => false, 'error' => 'Could not connect to website: ' . $errMsg];
+                if (class_exists(\Toolbox::class) && method_exists(\Toolbox::class, 'logInFile')) {
+                    \Toolbox::logInFile('aurorathemes', "extractor curl error ({$errno}): {$errMsg}\n");
+                }
+                return ['ok' => false, 'error' => 'Could not connect to website.'];
             }
 
             return [

@@ -1525,5 +1525,113 @@ assertTrue(
     'aurora-design.css must not overwrite .topbar with --tblr-bg-surface'
 );
 
+// 22. Security, SSRF, ReDoS, auth, and endpoint hardening regression checks
+$breakoutScss = ThemeResolver::renderCompanyScss([
+    'company_name'       => '**//; @import "evil"; /*',
+    'company_base_mode'  => 'dark',
+    'company_primary'    => '#2563eb',
+    'company_secondary'  => '#0ea5e9',
+    'company_sidebar_bg' => '#0f172a',
+    'company_sidebar_fg' => '#f8fafc',
+]);
+$firstLine = strtok($breakoutScss, "\n") ?: '';
+assertTrue(
+    preg_match('#^/\* theme-name: [^*\/]+\*/$#', $firstLine) === 1
+    && !str_contains(substr($breakoutScss, strlen($firstLine)), '@import'),
+    'renderCompanyScss must strip all *, /, and control characters from theme-name header'
+);
+
+$hardenedBlockedUrls = [
+    'https://example.com./',
+    'https://.example.com/',
+    'http://169.254.169.254\\latest/meta-data/',
+    'http://localhost\\admin',
+    'http://2852039166/',
+    'http://0xa9fea9fe/',
+    'http://0177.0.0.1/',
+    'http://127.1/',
+    'http://metadata/',
+    'http://redis/',
+];
+foreach ($hardenedBlockedUrls as $badUrl) {
+    assertTrue(
+        !WebsiteColorExtractor::validateTargetUrl($badUrl, $publicDns, false)['ok'],
+        "SSRF check (direct) must block {$badUrl}"
+    );
+    assertTrue(
+        !WebsiteColorExtractor::validateTargetUrl($badUrl, $emptyDns, true)['ok'],
+        "SSRF check (proxy) must block {$badUrl}"
+    );
+}
+
+$blockedIpv6s = [
+    '64:ff9b::169.254.169.254',
+    '64:ff9b::a9fe:a9fe',
+    '64:ff9b:1::10.0.0.1',
+    '2002:7f00:1::',
+    '2001::1',
+    'ff02::1',
+    'fec0::1',
+    '100::1',
+    '::ffff:0:127.0.0.1',
+];
+foreach ($blockedIpv6s as $badIp) {
+    assertTrue(!WebsiteColorExtractor::isPublicIp($badIp), "isPublicIp must block non-global IPv6 {$badIp}");
+}
+assertTrue(
+    WebsiteColorExtractor::isPublicIp('2606:2800:220:1:248:1893:25c8:1946'),
+    'isPublicIp must allow globally routable IPv6'
+);
+
+$redosStart = microtime(true);
+WebsiteColorExtractor::analyzeDocument(
+    '<html><head><meta name="theme-color" content="#2563eb"></head><body></body></html>',
+    [str_repeat(',a', 10000) . ' {}'],
+    'https://example.com'
+);
+$redosElapsed = microtime(true) - $redosStart;
+assertTrue(
+    $redosElapsed < 0.25,
+    "analyzeDocument must run in linear time on crafted selector payload (took {$redosElapsed}s)"
+);
+
+$prefFormSrc = (string) file_get_contents(dirname(__DIR__) . '/front/preference.form.php');
+assertTrue(
+    str_contains($prefFormSrc, "(\$_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'")
+    && str_contains($prefFormSrc, '$user->can($targetUserId, UPDATE)'),
+    'preference.form.php must enforce POST and item-level $user->can($targetUserId, UPDATE)'
+);
+$entityFormSrc = (string) file_get_contents(dirname(__DIR__) . '/front/entity.form.php');
+assertTrue(str_contains($entityFormSrc, "(\$_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'"), 'entity.form.php must enforce POST');
+$profileFormSrc = (string) file_get_contents(dirname(__DIR__) . '/front/profile.form.php');
+assertTrue(
+    str_contains($profileFormSrc, "(\$_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'")
+    && str_contains($profileFormSrc, '$profile->can($profileId, UPDATE)'),
+    'profile.form.php must enforce POST and $profile->can($profileId, UPDATE)'
+);
+$themeCssSrc = (string) file_get_contents(dirname(__DIR__) . '/ajax/theme_css.php');
+assertTrue(
+    str_contains($themeCssSrc, 'hash_equals($expectedHash')
+    && str_contains($themeCssSrc, "header('Vary: Cookie');"),
+    'ajax/theme_css.php must verify ?v= hash and emit Vary: Cookie'
+);
+foreach (['preference.php', 'extract_colors.php'] as $ajaxFile) {
+    $ajaxSrc = (string) file_get_contents(dirname(__DIR__) . "/ajax/{$ajaxFile}");
+    assertTrue(
+        str_contains($ajaxSrc, "header('X-Content-Type-Options: nosniff');"),
+        "ajax/{$ajaxFile} must emit X-Content-Type-Options: nosniff"
+    );
+}
+assertTrue(
+    str_contains((string) file_get_contents(dirname(__DIR__) . '/ajax/preference.php'), "file_get_contents('php://input', false, null, 0, 4096)"),
+    'ajax/preference.php must cap php://input read size'
+);
+assertTrue(
+    str_contains((string) file_get_contents(dirname(__DIR__) . '/src/PreferenceTab.php'), "!Session::haveRight('user', READ)")
+    && str_contains((string) file_get_contents(dirname(__DIR__) . '/src/EntityTab.php'), "Session::haveAccessToEntity(\$entityId)")
+    && str_contains((string) file_get_contents(dirname(__DIR__) . '/src/ProfileTab.php'), "!Session::haveRight('profile', READ)"),
+    'Tab classes must enforce READ rights and entity access in displayTabContentForItem()'
+);
+
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

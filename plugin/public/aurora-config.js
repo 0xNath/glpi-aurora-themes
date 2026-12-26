@@ -20,6 +20,20 @@
     return input ? input.value : '';
   }
 
+  function contrastForeground(hex) {
+    if (!HEX_RE.test(hex)) {
+      return '#ffffff';
+    }
+    const channels = [1, 3, 5].map(function (offset) {
+      const c = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    const contrastDark = (luminance + 0.05) / 0.06033;
+    const contrastWhite = 1.05 / (luminance + 0.05);
+    return contrastDark >= contrastWhite ? '#111827' : '#ffffff';
+  }
+
   function applyPreviewBanner(ids, defaultTitle, titleSuffix) {
     const preview = document.getElementById(ids.preview);
     if (!preview) {
@@ -41,9 +55,12 @@
       preview.style.color = sidebarFg.value;
     }
     if (primary) {
-      preview.style.borderColor = primary.value;
+      preview.style.setProperty('border-color', primary.value, 'important');
       if (previewPrimary) {
         previewPrimary.style.backgroundColor = primary.value;
+        if (previewPrimary.textContent && previewPrimary.textContent.trim() !== '') {
+          previewPrimary.style.color = contrastForeground(primary.value);
+        }
       }
     }
     if (secondary && previewSecondary) {

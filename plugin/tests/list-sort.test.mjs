@@ -144,3 +144,10 @@ test('distributeIntoColumns sorts GLPI multi-column Gestion menu alphabetically 
   assert.equal(byUsage[1].length, 6);
   assert.equal(byUsage[2].length, 1);
 });
+
+test('normalizeUsageKey falls back to label for bare # and javascript: links', () => {
+  assert.equal(sort.normalizeUsageKey('#', 'Assets'), 'label:assets');
+  assert.equal(sort.normalizeUsageKey('#', 'Assistance'), 'label:assistance');
+  assert.equal(sort.normalizeUsageKey('#!', 'Tools'), 'label:tools');
+  assert.equal(sort.normalizeUsageKey('javascript:void(0)', 'Setup'), 'label:setup');
+});

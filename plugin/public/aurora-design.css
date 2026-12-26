@@ -158,7 +158,7 @@
   color: var(--glpi-mainmenu-fg);
 }
 
-:root[data-glpi-theme="aurora-latte"] .topbar.navbar-dark .navbar-toggler-icon,
+:root[data-glpi-theme="aurora-latte"]:not([data-aurora-sidebar-tone="dark"]) .topbar.navbar-dark .navbar-toggler-icon,
 :root[data-glpi-theme^="aurora-"][data-aurora-sidebar-tone="light"] .topbar.navbar-dark .navbar-toggler-icon {
   filter: invert(1);
 }
@@ -217,7 +217,7 @@
 :root[data-glpi-theme^="aurora-"] .navbar-vertical .nav-link:hover,
 :root[data-glpi-theme^="aurora-"] aside.navbar .nav-link:hover {
   background-color: var(--aurora-hover-bg);
-  color: var(--tblr-heading-color);
+  color: var(--glpi-mainmenu-fg);
 }
 
 :root[data-glpi-theme^="aurora-"] .navbar-vertical .nav-link.active,
@@ -292,7 +292,7 @@
 }
 
 :root[data-glpi-theme^="aurora-"] body:not(.navbar-collapsed) .sidebar #navbar-menu .nav-item .nav-link:hover {
-  color: var(--tblr-heading-color);
+  color: var(--glpi-mainmenu-fg);
   background-color: var(--aurora-hover-bg);
 }
 
@@ -319,7 +319,7 @@
 }
 
 :root[data-glpi-theme^="aurora-"] body:not(.navbar-collapsed) .sidebar #navbar-menu .nav-item .nav-link:is(.active, .show) + .dropdown-menu .dropdown-item:hover {
-  color: var(--tblr-heading-color);
+  color: var(--glpi-mainmenu-fg);
   background-color: var(--aurora-hover-bg);
   border-left-color: color-mix(in srgb, var(--tblr-primary) 55%, transparent);
 }
@@ -804,8 +804,13 @@
 
 /* .alert-important paints the accent as background with hardcoded white text:
    white on pastel yellow/cyan was unreadable (e.g. GLPI's default-password warning). */
-:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .alert-important:not(.alert-dark, .alert-secondary, .alert-muted) {
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .alert-important:not(.alert-primary, .alert-dark, .alert-secondary, .alert-muted) {
   color: var(--aurora-on-accent);
+}
+
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .alert-important.alert-primary,
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] :is(.badge, .ribbon).bg-primary {
+  color: var(--tblr-primary-fg);
 }
 
 :root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] .alert-important .alert-link,
@@ -816,7 +821,7 @@
 
 /* Solid named-color badges & ribbons (marketplace offers, webhook queue states,
    template ribbons) inherit the light body color: use the dark on-accent text. */
-:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] :is(.badge, .ribbon):is(.bg-primary, .bg-blue, .bg-azure, .bg-indigo, .bg-purple, .bg-pink, .bg-red, .bg-orange, .bg-yellow, .bg-lime, .bg-green, .bg-teal, .bg-cyan, .bg-success, .bg-info, .bg-warning, .bg-danger) {
+:root[data-glpi-theme^="aurora-"][data-glpi-theme-dark="1"] :is(.badge, .ribbon):is(.bg-blue, .bg-azure, .bg-indigo, .bg-purple, .bg-pink, .bg-red, .bg-orange, .bg-yellow, .bg-lime, .bg-green, .bg-teal, .bg-cyan, .bg-success, .bg-info, .bg-warning, .bg-danger) {
   color: var(--aurora-on-accent);
 }
 
@@ -940,8 +945,7 @@
   color: var(--tblr-heading-color, var(--tblr-body-color, inherit));
 }
 
-.aurora-extractor-box .form-hint,
-:root[data-glpi-theme^="aurora-"] .form-hint {
+.aurora-extractor-box .form-hint {
   color: var(--tblr-muted, var(--tblr-secondary, inherit));
 }
 

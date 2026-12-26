@@ -56,12 +56,12 @@
 }
 
 /* Smooth cross-fade applied briefly only while switching themes */
-:root.aurora-theme-transitioning,
-:root.aurora-theme-transitioning body,
-:root.aurora-theme-transitioning .card,
-:root.aurora-theme-transitioning .navbar,
-:root.aurora-theme-transitioning .form-control,
-:root.aurora-theme-transitioning .btn {
+:root[data-glpi-theme^="aurora-"].aurora-theme-transitioning,
+:root[data-glpi-theme^="aurora-"].aurora-theme-transitioning body,
+:root[data-glpi-theme^="aurora-"].aurora-theme-transitioning .card,
+:root[data-glpi-theme^="aurora-"].aurora-theme-transitioning .navbar,
+:root[data-glpi-theme^="aurora-"].aurora-theme-transitioning .form-control,
+:root[data-glpi-theme^="aurora-"].aurora-theme-transitioning .btn {
   transition:
     background-color 260ms var(--aurora-ease),
     color 260ms var(--aurora-ease),
@@ -70,29 +70,29 @@
 }
 
 /* Cards & dashboard widgets */
-:root:not([data-aurora-animations="off"]) .card {
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .card {
   transition:
     transform var(--aurora-duration-base) var(--aurora-ease),
     box-shadow var(--aurora-duration-base) var(--aurora-ease),
     border-color var(--aurora-duration-base) var(--aurora-ease);
 }
 
-:root:not([data-aurora-animations="off"]) .dashboard .card:hover,
-:root:not([data-aurora-animations="off"]) .card-link:hover,
-:root:not([data-aurora-animations="off"]) .aurora-interactive-card:hover {
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .dashboard .card:hover,
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .card-link:hover,
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .aurora-interactive-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
   border-color: rgba(var(--tblr-primary-rgb, 122, 162, 247), 0.45);
 }
 
 /* Gentle entrance for dashboard cards and ticket timeline entries */
-:root:not([data-aurora-animations="off"]) .dashboard .grid-stack-item-content,
-:root:not([data-aurora-animations="off"]) .itil-timeline .timeline-item {
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .dashboard .grid-stack-item-content,
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .itil-timeline .timeline-item {
   animation: aurora-fade-up var(--aurora-duration-slow) var(--aurora-ease) backwards;
 }
 
 /* Buttons & tactile feedback */
-:root:not([data-aurora-animations="off"]) .btn {
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .btn {
   transition:
     transform var(--aurora-duration-fast) var(--aurora-ease),
     background-color var(--aurora-duration-fast) var(--aurora-ease),
@@ -101,45 +101,45 @@
     filter var(--aurora-duration-fast) var(--aurora-ease);
 }
 
-:root:not([data-aurora-animations="off"]) .btn:hover:not(:disabled) {
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .btn:hover:not(:disabled) {
   transform: translateY(-1px);
 }
 
-:root:not([data-aurora-animations="off"]) .btn:active:not(:disabled) {
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .btn:active:not(:disabled) {
   transform: scale(0.98);
 }
 
 /* Navigation & sidebar micro-interactions */
-:root:not([data-aurora-animations="off"]) .navbar-vertical .nav-link,
-:root:not([data-aurora-animations="off"]) .nav-tabs .nav-link,
-:root:not([data-aurora-animations="off"]) .nav-pills .nav-link {
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .navbar-vertical .nav-link,
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .nav-tabs .nav-link,
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .nav-pills .nav-link {
   transition:
     background-color var(--aurora-duration-fast) var(--aurora-ease),
     color var(--aurora-duration-fast) var(--aurora-ease),
     transform var(--aurora-duration-fast) var(--aurora-ease);
 }
 
-:root:not([data-aurora-animations="off"]) .navbar-vertical .nav-link:hover .nav-link-icon,
-:root:not([data-aurora-animations="off"]) .navbar-vertical .nav-link:hover i {
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .navbar-vertical .nav-link:hover .nav-link-icon,
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .navbar-vertical .nav-link:hover i {
   transform: translateX(2px);
   transition: transform var(--aurora-duration-fast) var(--aurora-ease);
 }
 
 /* Dropdowns, popovers & modals */
-:root:not([data-aurora-animations="off"]) .dropdown-menu.show,
-:root:not([data-aurora-animations="off"]) .modal.show .modal-dialog {
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .dropdown-menu.show,
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .modal.show .modal-dialog {
   animation: aurora-pop-in var(--aurora-duration-base) var(--aurora-ease) backwards;
 }
 
 /* Tables */
-:root:not([data-aurora-animations="off"]) .table tbody tr {
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .table tbody tr {
   transition: background-color var(--aurora-duration-fast) var(--aurora-ease);
 }
 
 /* Form controls */
-:root:not([data-aurora-animations="off"]) .form-control,
-:root:not([data-aurora-animations="off"]) .form-select,
-:root:not([data-aurora-animations="off"]) .form-check-input {
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .form-control,
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .form-select,
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .form-check-input {
   transition:
     border-color var(--aurora-duration-fast) var(--aurora-ease),
     box-shadow var(--aurora-duration-fast) var(--aurora-ease),
@@ -147,26 +147,21 @@
 }
 
 /* Alerts & toasts */
-:root:not([data-aurora-animations="off"]) .toast.show,
-:root:not([data-aurora-animations="off"]) .toast-container .toast {
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .toast.show,
+:root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .toast-container .toast {
   animation: aurora-slide-in-right var(--aurora-duration-slow) var(--aurora-ease) backwards;
 }
 
-/* Respect OS reduced-motion preference & explicit user toggle */
+/* Respect OS reduced-motion preference & explicit user toggle without freezing GLPI spinners */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :root[data-glpi-theme^="aurora-"] :is(.card, .btn, .nav-link, .dropdown-menu, .modal-dialog, .table tbody tr, .form-control, .form-select, .form-check-input, .toast, .timeline-item, .grid-stack-item-content, .aurora-switcher__panel) {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }
 
-:root[data-aurora-animations="off"] *,
-:root[data-aurora-animations="off"] *::before,
-:root[data-aurora-animations="off"] *::after {
+:root[data-glpi-theme^="aurora-"][data-aurora-animations="off"] :is(.card, .btn, .nav-link, .dropdown-menu, .modal-dialog, .table tbody tr, .form-control, .form-select, .form-check-input, .toast, .timeline-item, .grid-stack-item-content, .aurora-switcher__panel) {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;

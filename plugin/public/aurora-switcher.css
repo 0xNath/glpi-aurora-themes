@@ -38,7 +38,7 @@ body.in_modal .aurora-switcher {
 .aurora-switcher__panel {
   position: absolute;
   top: calc(100% + 0.5rem);
-  right: 0;
+  inset-inline-end: 0;
   width: 17.5rem;
   padding: 0.6rem;
   border-radius: 0.75rem;
@@ -52,6 +52,9 @@ body.in_modal .aurora-switcher {
 
 .aurora-switcher__panel[data-open="true"] {
   display: block;
+}
+
+:root:not([data-aurora-animations="off"]) .aurora-switcher__panel[data-open="true"] {
   animation: aurora-pop-in 180ms var(--aurora-ease, ease-out) backwards;
 }
 
@@ -93,16 +96,20 @@ body.in_modal .aurora-switcher {
   cursor: pointer;
 }
 
-.aurora-switcher__option:hover,
-.aurora-switcher__option:focus-visible {
+.aurora-switcher__option:hover {
   background-color: var(--tblr-dropdown-link-hover-bg, rgba(128, 128, 128, 0.12));
-  outline: none;
 }
 
 .aurora-switcher__option[aria-checked="true"] {
   border-color: var(--tblr-primary, #7aa2f7);
   background-color: var(--tblr-primary-lt, rgba(122, 162, 247, 0.14));
   font-weight: 600;
+}
+
+.aurora-switcher__option:focus-visible {
+  background-color: var(--tblr-dropdown-link-hover-bg, rgba(128, 128, 128, 0.12));
+  outline: 2px solid var(--tblr-primary, #7aa2f7);
+  outline-offset: -2px;
 }
 
 .aurora-switcher__swatches {
@@ -220,12 +227,12 @@ body.in_modal .aurora-switcher {
 
 .aurora-switcher--user-menu .aurora-switcher__panel {
   top: -0.35rem;
-  right: calc(100% + 0.45rem);
-  left: auto;
+  inset-inline-end: calc(100% + 0.45rem);
+  inset-inline-start: auto;
   bottom: auto;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 991.98px) {
   .aurora-switcher--user-menu .aurora-switcher__panel {
     position: static;
     width: auto;

@@ -38,24 +38,28 @@
   function normalizeUsageKey(href, fallbackLabel) {
     if (typeof href === 'string' && href.trim() !== '') {
       const trimmed = href.trim();
-      if (trimmed.charAt(0) === '#') {
-        return 'hash:' + trimmed.toLowerCase();
-      }
-      try {
-        const u = new URL(trimmed, 'https://glpi.local');
-        // Strip volatile pagination/sort/CSRF params so usage aggregates per item/section.
-        const keep = [];
-        u.searchParams.forEach(function (val, key) {
-          const lk = key.toLowerCase();
-          if (lk === 'id' || lk === 'itemtype' || lk === 'forcetab' || lk === 'menu') {
-            keep.push(lk + '=' + val);
-          }
-        });
-        keep.sort();
-        const path = u.pathname.replace(/\/+$/, '') || '/';
-        return 'url:' + path + (keep.length > 0 ? '?' + keep.join('&') : '');
-      } catch (_err) {
-        // Fall through to label key.
+      const lower = trimmed.toLowerCase();
+      if (trimmed === '#' || trimmed === '#!' || lower.indexOf('javascript:') === 0) {
+        // Bare placeholders and javascript: links collide across menus; fall through to label key.
+      } else if (trimmed.charAt(0) === '#') {
+        return 'hash:' + lower;
+      } else {
+        try {
+          const u = new URL(trimmed, 'https://glpi.local');
+          // Strip volatile pagination/sort/CSRF params so usage aggregates per item/section.
+          const keep = [];
+          u.searchParams.forEach(function (val, key) {
+            const lk = key.toLowerCase();
+            if (lk === 'id' || lk === 'itemtype' || lk === 'forcetab' || lk === 'menu') {
+              keep.push(lk + '=' + val);
+            }
+          });
+          keep.sort();
+          const path = u.pathname.replace(/\/+$/, '') || '/';
+          return 'url:' + path + (keep.length > 0 ? '?' + keep.join('&') : '');
+        } catch (_err) {
+          // Fall through to label key.
+        }
       }
     }
     const clean = String(fallbackLabel || '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -251,6 +255,7 @@
   };
   let isApplying = false;
   let scheduledTimer = null;
+  let mutationObserver = null;
 
   function readCsrfToken() {
     const el = document.querySelector('meta[property="glpi:csrf_token"]');
@@ -348,11 +353,27 @@
   }
 
   function extractItemLabel(el) {
-    // Prefer explicit GLPI menu label elements first so top-level nav items read
-    // their own `.menu-label` instead of the first nested dropdown link.
-    const titleEl = el.querySelector(
-      ':scope > .nav-link .menu-label, :scope > .menu-label, .menu-label, .text-wrap, .nav-link-title, .card-title, a, h3, h4, h5'
-    );
+    // Evaluate selectors in strict priority order (querySelector() returns document order).
+    const selectors = [
+      ':scope > .nav-link .menu-label',
+      ':scope > .menu-label',
+      '.menu-label',
+      '.text-wrap',
+      '.nav-link-title',
+      '.card-title',
+      'a',
+      'h3',
+      'h4',
+      'h5'
+    ];
+    let titleEl = null;
+    for (let i = 0; i < selectors.length; i++) {
+      const match = el.querySelector(selectors[i]);
+      if (match) {
+        titleEl = match;
+        break;
+      }
+    }
     const text = (titleEl ? titleEl.textContent : el.textContent) || '';
     return text.replace(/\s+/g, ' ').trim();
   }
@@ -515,8 +536,17 @@
 
     for (let c = 0; c < colEls.length; c++) {
       const desired = targetCols[c] || [];
+      let anchor = null;
+      const colChildren = Array.prototype.slice.call(colEls[c].children);
+      for (let i = colChildren.length - 1; i >= 0; i--) {
+        const child = colChildren[i];
+        if (child.matches('a.dropdown-item') && !child.hasAttribute('data-aurora-sort-ignore')) {
+          anchor = child.nextSibling;
+          break;
+        }
+      }
       desired.forEach(function (item) {
-        colEls[c].appendChild(item.el);
+        colEls[c].insertBefore(item.el, anchor);
       });
     }
   }
@@ -558,9 +588,15 @@
     if (!changed) {
       return;
     }
+    const lastLink = links[links.length - 1];
+    const anchor = lastLink ? lastLink.nextSibling : null;
     ordered.forEach(function (item) {
-      menu.appendChild(item.el);
+      menu.insertBefore(item.el, anchor);
     });
+  }
+
+  function isExcludedMenuNode(el) {
+    return Boolean(el.closest('.aurora-switcher, .user-menu, [data-testid="user-menu-dropdown"]'));
   }
 
   function applyAll() {
@@ -572,11 +608,11 @@
       const usageMap = loadUsageMap();
 
       // Strictly sort GLPI navigation menus & submenus only (horizontal topbar + vertical sidebar).
-      // Data lists (Tickets, Computers, Assets), dashboards, and forms are never touched.
+      // Data lists (Tickets, Computers, Assets), dashboards, forms, and user menus are never touched.
       if (serverConfig.scopes.menus) {
         // 1a. GLPI 11/12 main navigation (ul.navbar-nav[id^="menu_"]) & sidebar nav lists
         document.querySelectorAll('ul.navbar-nav[id^="menu_"], aside.navbar .navbar-nav, .navbar-vertical .navbar-nav').forEach(function (nav) {
-          if (nav.closest('.aurora-switcher')) {
+          if (isExcludedMenuNode(nav)) {
             return;
           }
           const children = Array.prototype.slice.call(nav.children).filter(function (c) {
@@ -587,7 +623,7 @@
 
         // 1b. GLPI 11/12 multi-column dropdown submenus (horizontal & vertical layouts)
         document.querySelectorAll('ul.navbar-nav[id^="menu_"] .dropdown-menu-columns, aside.navbar .dropdown-menu-columns, .navbar-vertical .dropdown-menu-columns').forEach(function (colsContainer) {
-          if (colsContainer.closest('.aurora-switcher')) {
+          if (isExcludedMenuNode(colsContainer)) {
             return;
           }
           sortDropdownColumns(colsContainer, currentMode, usageMap);
@@ -595,7 +631,7 @@
 
         // 1c. Flat dropdown submenus without .dropdown-menu-columns
         document.querySelectorAll('ul.navbar-nav[id^="menu_"] .dropdown-menu, .navbar-vertical .dropdown-menu').forEach(function (menu) {
-          if (menu.closest('.aurora-switcher') || menu.querySelector('.dropdown-menu-columns')) {
+          if (isExcludedMenuNode(menu) || menu.querySelector('.dropdown-menu-columns')) {
             return;
           }
           sortFlatDropdownMenu(menu, currentMode, usageMap);
@@ -613,6 +649,9 @@
         });
       }
     } finally {
+      if (mutationObserver && typeof mutationObserver.takeRecords === 'function') {
+        mutationObserver.takeRecords();
+      }
       isApplying = false;
     }
   }
@@ -667,7 +706,7 @@
     // Track local clicks strictly on GLPI navigation menu items.
     document.addEventListener('click', function (ev) {
       const target = ev.target;
-      if (!(target instanceof Element) || target.closest('.aurora-switcher')) {
+      if (!(target instanceof Element) || target.closest('.aurora-switcher, .user-menu, [data-testid="user-menu-dropdown"]')) {
         return;
       }
       const interactive = target.closest(
@@ -706,20 +745,32 @@
 
     applyAll();
 
-    // Re-apply cleanly when GLPI injects dynamic menus, AJAX tabs, or search results.
+    // Re-apply cleanly when GLPI injects dynamic navigation menus.
     if (typeof MutationObserver !== 'undefined' && document.body) {
-      const observer = new MutationObserver(function (mutations) {
+      const navSelector = 'ul[id^="menu_"], aside.navbar, .navbar-vertical';
+      mutationObserver = new MutationObserver(function (mutations) {
         if (isApplying || currentMode === 'default') {
           return;
         }
         const relevant = mutations.some(function (m) {
-          return m.type === 'childList' && m.addedNodes.length > 0;
+          if (m.type !== 'childList' || m.addedNodes.length === 0) {
+            return false;
+          }
+          if (m.target instanceof Element && m.target.closest('.aurora-switcher, .user-menu, [data-testid="user-menu-dropdown"]')) {
+            return false;
+          }
+          if (m.target instanceof Element && m.target.closest(navSelector)) {
+            return true;
+          }
+          return Array.prototype.some.call(m.addedNodes, function (node) {
+            return node instanceof Element && (node.matches(navSelector) || Boolean(node.querySelector(navSelector)));
+          });
         });
         if (relevant) {
           scheduleApply();
         }
       });
-      observer.observe(document.body, { childList: true, subtree: true });
+      mutationObserver.observe(document.body, { childList: true, subtree: true });
     }
   }
 

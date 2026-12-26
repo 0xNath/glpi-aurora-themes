@@ -10,6 +10,24 @@
   <link rel="stylesheet" href="plugin/public/aurora-switcher.css">
   <style>
     * { box-sizing: border-box; }
+    :root {
+      --tblr-bg-surface: #ffffff;
+      --tblr-body-color: #1e293b;
+      --tblr-heading-color: #0f172a;
+      --tblr-muted: #64748b;
+      --tblr-border-color: #d1d5db;
+      --tblr-success: #15803d;
+      --tblr-success-rgb: 21, 128, 61;
+      --tblr-warning: #b45309;
+      --tblr-warning-rgb: 180, 83, 9;
+      --tblr-danger: #dc2626;
+      --tblr-danger-rgb: 220, 38, 38;
+      --tblr-info: #0369a1;
+      --tblr-info-rgb: 3, 105, 161;
+      --glpi-mainmenu-bg: #eef2f7;
+      --glpi-mainmenu-fg: #1e293b;
+      --tblr-dropdown-link-hover-bg: rgba(15, 23, 42, 0.08);
+    }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
@@ -143,11 +161,11 @@
 <body>
   <aside class="navbar navbar-vertical">
     <div class="brand">GLPI 11 / 12</div>
-    <a class="nav-link active" href="#dashboard"><span class="nav-link-icon">&#9635;</span> Dashboard</a>
-    <a class="nav-link" href="#tickets"><span class="nav-link-icon">&#9993;</span> Tickets</a>
-    <a class="nav-link" href="#assets"><span class="nav-link-icon">&#9881;</span> Assets</a>
-    <a class="nav-link" href="#kb"><span class="nav-link-icon">&#9733;</span> Knowledge Base</a>
-    <a class="nav-link" href="#setup"><span class="nav-link-icon">&#9874;</span> Setup</a>
+    <a class="nav-link active" href="#dashboard"><span class="nav-link-icon">&#9635;</span> <span class="menu-label">Dashboard</span></a>
+    <a class="nav-link" href="#tickets"><span class="nav-link-icon">&#9993;</span> <span class="menu-label">Tickets</span></a>
+    <a class="nav-link" href="#assets"><span class="nav-link-icon">&#9881;</span> <span class="menu-label">Assets</span></a>
+    <a class="nav-link" href="#kb"><span class="nav-link-icon">&#9733;</span> <span class="menu-label">Knowledge Base</span></a>
+    <a class="nav-link" href="#setup"><span class="nav-link-icon">&#9874;</span> <span class="menu-label">Setup</span></a>
   </aside>
 
   <main>
@@ -255,6 +273,7 @@
             '--tblr-primary-rgb': '22, 163, 74',
             '--tblr-primary-fg': '#ffffff',
             '--tblr-link-color': '#0d9488',
+            '--tblr-link-hover-color': '#0f766e',
             '--glpi-mainmenu-bg': '#052e16',
             '--glpi-mainmenu-fg': '#dcfce7',
             '--glpi-mainmenu-active-bg': 'rgba(22, 163, 74, 0.25)',
@@ -313,6 +332,11 @@
           window.AuroraThemes.applyResolved(p);
         } else {
           window.AuroraThemes.applyResolved({ palette: 'aurora-mocha', css_vars: {} });
+        }
+      });
+      document.addEventListener('click', function (ev) {
+        if (ev.target && ev.target.closest && ev.target.closest('.aurora-switcher__option')) {
+          sim.value = 'none';
         }
       });
     })();

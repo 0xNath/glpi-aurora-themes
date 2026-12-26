@@ -124,6 +124,9 @@ function createElement(tagName, initialClass = '') {
     getListenerCount(type) {
       return (listeners.get(type) || []).length;
     },
+    dispatchEvent(type, ev) {
+      (listeners.get(type) || []).forEach((fn) => fn(ev));
+    },
     contains(target) {
       if (target === el) return true;
       return children.some((c) => c === target || (typeof c.contains === 'function' && c.contains(target)));
@@ -348,4 +351,50 @@ test('mounts switcher inside topbar slot in standalone preview without floating 
   assert.equal(env.switchers[0].parentNode, env.topbarSlot);
   assert.equal(env.switchers[0].classList.contains('aurora-switcher--floating'), false);
   assert.equal((env.docListeners.get('click') || []).length, 1);
+});
+
+test('clears data-glpi-theme-dark when applying light aurora-company mode', () => {
+  const env = runSwitcher({
+    hasUserMenu: true,
+    resolved: {
+      source: 'user',
+      palette: 'aurora-company',
+      dark: false,
+      company_mode: 'light',
+      css_vars: {},
+      company_vars: {},
+      profile_default: { source: 'none', palette: '', dark: false, label: 'GLPI Default', css_vars: {} }
+    }
+  });
+
+  // Switch via API simulating preview/profile change with FALLBACK_PALETTES metadata (dark: true)
+  env.window.AuroraThemes.applyResolved({
+    palette: 'aurora-company',
+    company_mode: 'light',
+    css_vars: {}
+  });
+  assert.equal(env.docElement.getAttribute('data-aurora-company-mode'), 'light');
+  assert.equal(env.docElement.getAttribute('data-glpi-theme-dark'), null);
+});
+
+test('stops click propagation inside switcher panel and puts role=menu only on the option list', () => {
+  const env = runSwitcher({
+    hasUserMenu: true
+  });
+
+  const panel = findDescendants(env.body, (el) => el.classList.contains('aurora-switcher__panel'))[0];
+  const list = findDescendants(env.body, (el) => el.classList.contains('aurora-switcher__list'))[0];
+  assert.ok(panel, 'panel must exist');
+  assert.ok(list, 'list must exist');
+  assert.equal(panel.getAttribute('role'), null);
+  assert.equal(list.getAttribute('role'), 'menu');
+  assert.equal(list.children[0].getAttribute('role'), 'none');
+
+  let propagated = true;
+  panel.dispatchEvent('click', {
+    stopPropagation() {
+      propagated = false;
+    }
+  });
+  assert.equal(propagated, false);
 });

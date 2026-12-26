@@ -23,7 +23,8 @@ final class ConfigForm
     {
         $errors = [];
 
-        $companyName = is_string($post['company_name'] ?? null) ? trim($post['company_name']) : '';
+        $rawCompanyName = is_string($post['company_name'] ?? null) ? trim($post['company_name']) : '';
+        $companyName = preg_replace('/[\x00-\x1F\x7F]+/', '', $rawCompanyName) ?? '';
         if (mb_strlen($companyName) > 60) {
             $errors[] = 'Company brand name must be 60 characters or fewer.';
         }
@@ -211,7 +212,8 @@ final class ConfigForm
             $palette = '';
         }
 
-        $brandName = is_string($row['brand_name'] ?? null) ? trim($row['brand_name']) : '';
+        $rawBrandName = is_string($row['brand_name'] ?? null) ? trim($row['brand_name']) : '';
+        $brandName = preg_replace('/[\x00-\x1F\x7F]+/', '', $rawBrandName) ?? '';
         if (mb_strlen($brandName) > 60) {
             $errors[] = 'Entity brand name must be 60 characters or fewer.';
         }

@@ -7,6 +7,26 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+- **Endpoint authorization & CSRF hardening**: enforce `POST` (HTTP 405 otherwise) on
+  `front/preference.form.php`, `front/entity.form.php`, and `front/profile.form.php`;
+  enforce item-level `$user->can($targetUserId, UPDATE)` and `$profile->can($profileId, UPDATE)`;
+  enforce `READ` rights and entity access checks in `PreferenceTab`, `EntityTab`, and
+  `ProfileTab`; cap `php://input` to 4 KiB and add `X-Content-Type-Options: nosniff` on
+  `ajax/preference.php` and `ajax/extract_colors.php`.
+- **SSRF & ReDoS hardening (`WebsiteColorExtractor`)**: reject trailing-dot hostnames,
+  backslashes, single-label internal hosts, and non-canonical IPv4 encodings (direct and
+  proxy modes); block NAT64, 6to4, Teredo, multicast, site-local, discard, and SIIT IPv6
+  prefixes; avoid malformed `CURLOPT_RESOLVE` on IPv6 literals; hide raw `curl_error()`
+  details from JSON responses; replace overlapping CSS selector regexes with a single
+  linear-time pass; cap stylesheet fetch attempts and total extraction duration; strip
+  control chars and invalid UTF-8 from extracted brand names and config labels.
+- **SCSS comment breakout fix (`ThemeResolver::renderCompanyScss`)**: strip all `*`, `/`,
+  and ASCII control characters from `/* theme-name: ... */` headers.
+- **Runtime CSS caching & state consistency**: verify `?v=` hash via `hash_equals()` and
+  send `Vary: Cookie` only after rendering succeeds in `ajax/theme_css.php`; update
+  `glpi_users.palette` before mutating active custom-theme flags and session state.
+
 ## [1.4.2] - 2026-12-21
 
 ### Fixed

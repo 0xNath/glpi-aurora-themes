@@ -25,16 +25,6 @@ if ($uid <= 0) {
     return;
 }
 
-if (
-    isset($_GET['v'])
-    && is_string($_GET['v'])
-    && preg_match('/^[a-f0-9]{8,16}$/', $_GET['v']) === 1
-) {
-    header('Cache-Control: private, max-age=3600');
-} else {
-    header('Cache-Control: no-store');
-}
-
 try {
     $profileId = is_array($_SESSION['glpiactiveprofile'] ?? null)
         ? (int) ($_SESSION['glpiactiveprofile']['id'] ?? 0)
@@ -44,8 +34,22 @@ try {
     $userExplicitPalette = Settings::userExplicitPalette($uid);
     $userCustomTheme = Settings::userCustomTheme($uid, $config);
     $resolved = ThemeResolver::resolve($userExplicitPalette, $profileId, $config, $entityChain, $userCustomTheme);
+    $expectedHash = ThemeResolver::runtimeCssHash($resolved);
+    $css = ThemeResolver::renderRuntimeCss($resolved);
 
-    echo ThemeResolver::renderRuntimeCss($resolved);
+    if (
+        isset($_GET['v'])
+        && is_string($_GET['v'])
+        && hash_equals($expectedHash, $_GET['v'])
+    ) {
+        header('Cache-Control: private, max-age=3600');
+        header('Vary: Cookie');
+    } else {
+        header('Cache-Control: no-store');
+    }
+
+    echo $css;
 } catch (\Throwable $e) {
+    header('Cache-Control: no-store');
     echo "/* aurora-themes fallback */\n";
 }

@@ -25,6 +25,7 @@ use GlpiPlugin\Aurorathemes\ThemeResolver;
 \Session::checkLoginUser();
 
 header('Content-Type: application/json; charset=UTF-8');
+header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
@@ -40,7 +41,7 @@ if ($uid <= 0) {
     return;
 }
 
-$raw = file_get_contents('php://input');
+$raw = file_get_contents('php://input', false, null, 0, 4096);
 $data = is_string($raw) ? json_decode($raw, true) : null;
 if (!is_array($data)) {
     http_response_code(400);
@@ -88,6 +89,7 @@ $palette = PaletteRegistry::normalizeLegacyId($data['palette']);
 $config = Settings::structured();
 $userCustomTheme = Settings::userCustomTheme($uid, $config);
 
+$wantsCustomActive = false;
 if ($palette === PaletteRegistry::CUSTOM_PALETTE_ID) {
     if (!$userCustomTheme['enabled']) {
         http_response_code(400);
@@ -95,7 +97,7 @@ if ($palette === PaletteRegistry::CUSTOM_PALETTE_ID) {
         return;
     }
 
-    Settings::setUserCustomThemeActive($uid, true);
+    $wantsCustomActive = true;
     $dbPalette = PaletteRegistry::isValid($userCustomTheme['base_palette'], false)
         ? $userCustomTheme['base_palette']
         : 'aurora-mocha';
@@ -106,14 +108,11 @@ if ($palette === PaletteRegistry::CUSTOM_PALETTE_ID) {
         return;
     }
 
-    if ($userCustomTheme['active']) {
-        Settings::setUserCustomThemeActive($uid, false);
-    }
+    $wantsCustomActive = false;
     $dbPalette = $palette;
 }
 
 $previousPalette = Settings::userExplicitPalette($uid);
-Settings::recordUserPaletteTransition($uid, $previousPalette, $dbPalette);
 
 $user = new \User();
 $updated = $user->update([
@@ -126,6 +125,13 @@ if (!$updated) {
     echo json_encode(['ok' => false, 'error' => 'Failed to save preference']);
     return;
 }
+
+if ($wantsCustomActive) {
+    Settings::setUserCustomThemeActive($uid, true);
+} elseif ($userCustomTheme['active']) {
+    Settings::setUserCustomThemeActive($uid, false);
+}
+Settings::recordUserPaletteTransition($uid, $previousPalette, $dbPalette);
 
 if ($dbPalette !== '') {
     $_SESSION['glpipalette'] = $dbPalette;

@@ -501,9 +501,13 @@ final class ThemeResolver
         $sidebarFgRgb = self::hexToRgb($sidebarFg) ?? ($isDark ? '241, 245, 249' : '30, 41, 59');
         $primaryFg = self::contrastForeground($primary);
 
-        $themeLabel = str_replace(['*/', "\r", "\n"], '', Settings::companyPaletteLabel(
+        $rawLabel = Settings::companyPaletteLabel(
             is_string($config['company_name'] ?? null) ? $config['company_name'] : ''
-        ));
+        );
+        $themeLabel = trim((string) preg_replace('/[\/*\x00-\x1F\x7F]+/', ' ', $rawLabel));
+        if ($themeLabel === '') {
+            $themeLabel = 'Company Brand';
+        }
         $header = "/* theme-name: {$themeLabel} */\n"
             . "// Aurora Themes: Company Brand (" . ($isDark ? 'Dark' : 'Light') . ") for GLPI 11 & 12\n"
             . "// Auto-generated from Aurora Themes plugin configuration.\n";

@@ -62,6 +62,9 @@ final class PreferenceTab extends CommonGLPI
             }
             $loginUid = (int) Session::getLoginUserID();
             $isSelf = $uid === $loginUid;
+            if (!$isSelf && !Session::haveRight('user', READ)) {
+                return false;
+            }
             $canEdit = $isSelf || Session::haveRight('user', UPDATE);
             self::show($uid, $canEdit, $isSelf);
             return true;

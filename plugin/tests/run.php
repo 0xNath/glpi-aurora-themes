@@ -1707,7 +1707,7 @@ $orphanDir = sys_get_temp_dir() . '/aurora-orphan-test-' . bin2hex(random_bytes(
 mkdir($orphanDir, 0700, true);
 file_put_contents($orphanDir . '/.aurora-mocha.scss.tmp.1234', 'partial');
 file_put_contents($orphanDir . '/custom.scss', 'keep');
-$orphanInstaller = new ThemeInstaller($orphanDir);
+$orphanInstaller = new ThemeInstaller($palettesDir, $orphanDir);
 $orphanInstaller->uninstall();
 assertTrue(!is_file($orphanDir . '/.aurora-mocha.scss.tmp.1234'), 'ThemeInstaller::uninstall must remove orphaned .aurora-*.scss.tmp.* files');
 assertTrue(is_file($orphanDir . '/custom.scss'), 'ThemeInstaller::uninstall must preserve non-Aurora custom.scss');

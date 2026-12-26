@@ -5,15 +5,18 @@
 - `plugin/`: GLPI plugin `aurorathemes` (PHP 8.2+):
   - `setup.php`, `hook.php`: plugin lifecycle, asset hooks, and tab registration.
   - `src/`: `PaletteRegistry`, `Settings`, `ThemeResolver`, `ThemeInstaller`, `ConfigForm`,
-    `EntityTab`, `ProfileTab`, `WebsiteColorExtractor`.
+    `EntityTab`, `ProfileTab`, `PreferenceTab`, `WebsiteColorExtractor`.
   - `palettes/`: native GLPI 11/12 `.scss` palettes installed into `GLPI_THEMES_DIR`.
-  - `public/`: compiled runtime CSS (`aurora-palettes.css`, `aurora-animations.css`,
-    `aurora-switcher.css`) and CSP-safe vanilla JS (`aurora-switcher.js`, `aurora-config.js`).
-  - `front/`: admin configuration page (`config.php`) and Entity/Profile tab form handlers.
-  - `ajax/`: authenticated endpoints (`preference.php`, `extract_colors.php`).
-  - `tests/run.php`: standalone PHP unit and security test suite (zero external dependencies).
-- `scripts/test-all.sh`: runs PHP lint across all plugin files, the PHP test suite, and
-  Node JS syntax checks.
+  - `public/`: runtime CSS (`aurora-palettes.css`, `aurora-design.css`,
+    `aurora-animations.css`, `aurora-switcher.css`) and CSP-safe vanilla JS
+    (`aurora-switcher.js`, `aurora-list-sort.js`, `aurora-config.js`).
+  - `front/`: admin configuration page (`config.php`) and Entity/Profile/Preference tab
+    form handlers (`entity.form.php`, `profile.form.php`, `preference.form.php`).
+  - `ajax/`: authenticated endpoints (`preference.php`, `extract_colors.php`, `theme_css.php`).
+  - `tests/`: standalone PHP unit/security suite (`run.php`) and Node.js unit tests
+    (`list-sort.test.mjs`, `switcher.test.mjs`).
+- `scripts/test-all.sh`: runs PHP lint across all plugin files, the PHP test suite,
+  Node JS syntax checks, and the Node unit tests.
 - `preview.html`: standalone browser preview for palettes, micro-interactions, and
   simulated profile/entity contexts.
 - `docs/`: security model and technical documentation.

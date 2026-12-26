@@ -1587,6 +1587,7 @@ $redosStart = microtime(true);
 WebsiteColorExtractor::analyzeDocument(
     '<html><head><meta name="theme-color" content="#2563eb"></head><body></body></html>',
     [str_repeat(',a', 10000) . ' {}'],
+    [],
     'https://example.com'
 );
 $redosElapsed = microtime(true) - $redosStart;

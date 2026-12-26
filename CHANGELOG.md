@@ -41,6 +41,26 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--tblr-table-bg: transparent;` in static pre-hydration CSS, align `PaletteRegistry`
   swatches/defaults with `plugin/palettes/*.scss`, and harden `ThemeInstaller` atomic temp
   files and orphan `.tmp.*` cleanup.
+- **Frontend UX, accessibility & WCAG contrast**:
+  - `aurora-switcher.js` / `aurora-switcher.css`: clear `data-glpi-theme-dark` on light
+    Company Brand mode, stop click propagation inside `.aurora-switcher__panel` so the
+    user menu stays open while using controls, fix `role="menu"` / `role="none"` ARIA
+    structure, add arrow-key navigation and `Escape` focus return, cancel overlapping
+    transition timers, keep keyboard focus ring visible on active options, use logical
+    RTL properties, and align mobile breakpoint to `991.98px`.
+  - `aurora-config.js`: preserve `!important` on live preview border color and compute
+    WCAG contrast text color on `#aurora-preview-primary`.
+  - `aurora-list-sort.js`: ignore bare `#` / `#!` / `javascript:` placeholders in usage
+    keys, evaluate `extractItemLabel()` selectors in strict priority order, exclude
+    `.user-menu` from sorting and click tracking, preserve non-link dropdown siblings via
+    insertion anchors, and drain/filter `MutationObserver` records to navigation menus.
+  - `aurora-palettes.css`, `aurora-nord.scss`, `aurora-design.css`,
+    `aurora-animations.css`, `preview.html`: add missing light `aurora-company` tokens,
+    raise default `aurora-company` primary contrast and Nord `--tblr-danger` (`#e58992`,
+    4.95:1 on surface), use `--glpi-mainmenu-fg` on sidebar hover, guard Latte
+    toggler-icon invert on dark custom topbars, use `--tblr-primary-fg` on primary
+    badges/alerts, scope animations to `[data-glpi-theme^="aurora-"]` without freezing
+    GLPI spinners, and sync `preview.html`.
 
 ## [1.4.2] - 2026-12-21
 

@@ -1002,9 +1002,12 @@ foreach ($staticPalettes as $id => $meta) {
     foreach (['--tblr-success', '--tblr-info', '--tblr-warning', '--tblr-danger'] as $token) {
         $color = $v[$token] ?? '#000000';
         if ($isDark) {
-            // Dark palettes: pastel accents carry --aurora-on-accent (= --tblr-dark) text.
+            // Dark palettes: pastel accents carry --aurora-on-accent (= --tblr-dark) text
+            // and must also remain legible (>= 4.5:1) directly on --tblr-bg-surface.
             $ratio = $wcagRatio($color, $v['--tblr-dark'] ?? '#ffffff');
             assertTrue($ratio >= 4.5, "{$id}: {$token} ({$color}) vs on-accent --tblr-dark must be >= 4.5:1 (got " . round($ratio, 2) . ')');
+            $surfaceRatio = $wcagRatio($color, $v['--tblr-bg-surface'] ?? '#000000');
+            assertTrue($surfaceRatio >= 4.5, "{$id}: {$token} ({$color}) vs --tblr-bg-surface must be >= 4.5:1 (got " . round($surfaceRatio, 2) . ')');
         } else {
             // Light palettes: white text on the accent and accent text on white surfaces.
             $ratio = $wcagRatio($color, '#ffffff');
@@ -1729,6 +1732,33 @@ assertTrue(
     && str_contains($hookSrcCheck, '$oldState === \\Plugin::ACTIVATED && $newState !== \\Plugin::ACTIVATED'),
     'setup.php and hook.php must track plugin_activated flag and handle all deactivation state transitions'
 );
+
+// 24. Frontend CSS scoping & light Company Brand token parity checks
+$animationsCssSrc = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-animations.css');
+assertTrue(
+    str_contains($animationsCssSrc, ':root[data-glpi-theme^="aurora-"]:not([data-aurora-animations="off"]) .card')
+    && !str_contains($animationsCssSrc, ':root[data-aurora-animations="off"] *'),
+    'aurora-animations.css must scope rules to Aurora themes and never disable animations globally via *'
+);
+$palettesCssLightCheck = (string) file_get_contents(dirname(__DIR__) . '/public/aurora-palettes.css');
+if (preg_match('/\[data-aurora-company-mode="light"\][^{]*\{([^}]*)\}/s', $palettesCssLightCheck, $lightBlock) === 1) {
+    foreach ([
+        '--glpi-helpdesk-tiles-section-bg:',
+        '--glpi-helpdesk-tabs-section-bg:',
+        '--glpi-timeline-document-bg:',
+        '--tblr-code-color:',
+        '--tblr-link-color:',
+        '--tblr-link-hover-color:',
+        '--aurora-scrollbar-track:',
+    ] as $requiredLightToken) {
+        assertTrue(
+            str_contains($lightBlock[1], $requiredLightToken),
+            "aurora-palettes.css light aurora-company block must define {$requiredLightToken}"
+        );
+    }
+} else {
+    assertTrue(false, 'aurora-palettes.css must define light aurora-company block');
+}
 
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

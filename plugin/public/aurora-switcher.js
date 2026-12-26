@@ -26,6 +26,7 @@
   ];
 
   let appliedCustomProps = [];
+  let transitionTimer = null;
 
   function readMeta(name) {
     const el = document.querySelector('meta[name="' + name + '"]');
@@ -122,7 +123,11 @@
 
     if (opts.animate) {
       root.classList.add('aurora-theme-transitioning');
-      window.setTimeout(function () {
+      if (transitionTimer !== null) {
+        window.clearTimeout(transitionTimer);
+      }
+      transitionTimer = window.setTimeout(function () {
+        transitionTimer = null;
         root.classList.remove('aurora-theme-transitioning');
       }, 300);
     }
@@ -132,7 +137,10 @@
         ? (palettes.find(function (p) { return p.id === match.base_palette; }) || match)
         : match;
       root.setAttribute('data-glpi-theme', effectiveMatch.id);
-      if (effectiveMatch.dark) {
+      const isDark = (effectiveMatch.id === COMPANY_PALETTE_ID && opts.companyMode)
+        ? opts.companyMode !== 'light'
+        : Boolean(effectiveMatch.dark);
+      if (isDark) {
         root.setAttribute('data-glpi-theme-dark', '1');
       } else {
         root.removeAttribute('data-glpi-theme-dark');
@@ -493,8 +501,10 @@
 
       const panel = document.createElement('div');
       panel.className = 'aurora-switcher__panel';
-      panel.setAttribute('role', 'menu');
       panel.setAttribute('data-open', 'false');
+      panel.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+      });
 
       const header = document.createElement('div');
       header.className = 'aurora-switcher__header';
@@ -505,9 +515,32 @@
 
       const list = document.createElement('ul');
       list.className = 'aurora-switcher__list';
+      list.setAttribute('role', 'menu');
+      list.addEventListener('keydown', function (ev) {
+        const items = list.querySelectorAll('.aurora-switcher__option');
+        if (!items || items.length === 0) {
+          return;
+        }
+        const currentIndex = Array.prototype.indexOf.call(items, document.activeElement);
+        let nextIndex = -1;
+        if (ev.key === 'ArrowDown') {
+          nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % items.length;
+        } else if (ev.key === 'ArrowUp') {
+          nextIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1;
+        } else if (ev.key === 'Home') {
+          nextIndex = 0;
+        } else if (ev.key === 'End') {
+          nextIndex = items.length - 1;
+        }
+        if (nextIndex !== -1) {
+          ev.preventDefault();
+          items[nextIndex].focus();
+        }
+      });
 
       function addOption(id, label, swatches) {
         const li = document.createElement('li');
+        li.setAttribute('role', 'none');
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'aurora-switcher__option';
@@ -653,7 +686,7 @@
       container.appendChild(trigger);
       container.appendChild(panel);
 
-      instances.push({ container: container, setOpen: setOpen });
+      instances.push({ container: container, panel: panel, trigger: trigger, setOpen: setOpen });
       return container;
     }
 
@@ -668,9 +701,19 @@
 
       document.addEventListener('keydown', function (ev) {
         if (ev.key === 'Escape') {
+          let closedAny = false;
           instances.forEach(function (instance) {
-            instance.setOpen(false);
+            if (instance.panel.getAttribute('data-open') === 'true') {
+              closedAny = true;
+              instance.setOpen(false);
+              if (typeof instance.trigger.focus === 'function') {
+                instance.trigger.focus();
+              }
+            }
           });
+          if (closedAny) {
+            ev.stopPropagation();
+          }
         }
       });
     }

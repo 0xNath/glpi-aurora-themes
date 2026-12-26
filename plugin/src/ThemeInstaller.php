@@ -183,7 +183,7 @@ final class ThemeInstaller
         $entries = @scandir($this->targetDir);
         if (is_array($entries)) {
             foreach ($entries as $entry) {
-                if (preg_match('/^aurora-[a-z0-9-]+\.s?css$/', $entry) !== 1) {
+                if (preg_match('/^(?:aurora-[a-z0-9-]+\.s?css|\.aurora-[a-z0-9-]+\.scss\.tmp\.[a-zA-Z0-9._-]+)$/', $entry) !== 1) {
                     continue;
                 }
                 $full = $this->targetDir . '/' . $entry;
@@ -265,7 +265,7 @@ final class ThemeInstaller
     private function writeAtomically(string $filename, string $contents): ?string
     {
         $dst = $this->targetDir . '/' . $filename;
-        $tmp = $this->targetDir . '/.' . $filename . '.tmp.' . getmypid();
+        $tmp = $this->targetDir . '/.' . $filename . '.tmp.' . getmypid() . '.' . bin2hex(random_bytes(6));
 
         if (@file_put_contents($tmp, $contents) === false || !@rename($tmp, $dst)) {
             @unlink($tmp);

@@ -112,6 +112,15 @@ function plugin_init_aurorathemes(): void
             $PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['aurorathemes'] = 'front/config.php';
         }
 
+        // GLPI 11/12 does not invoke plugin_<key>_activate() or PRE_ITEM_UPDATE while NOTACTIVATED,
+        // so finish activation once idempotently on the first active bootstrap.
+        if (Settings::get('plugin_activated') !== '1') {
+            if (!function_exists('plugin_aurorathemes_activate')) {
+                require_once __DIR__ . '/hook.php';
+            }
+            plugin_aurorathemes_activate();
+        }
+
         $uid = class_exists(\Session::class) ? (int) \Session::getLoginUserID() : 0;
         if ($uid <= 0) {
             return;

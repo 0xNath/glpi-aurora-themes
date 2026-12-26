@@ -27,6 +27,21 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   send `Vary: Cookie` only after rendering succeeds in `ajax/theme_css.php`; update
   `glpi_users.palette` before mutating active custom-theme flags and session state.
 
+### Fixed
+- **Plugin lifecycle & activation resilience**: prevent `PRE_ITEM_UPDATE(Config)` from
+  wiping `last_aurora_global_palette` during `suspendAuroraPalettes()`, handle all
+  deactivation state transitions, and complete activation once idempotently via a
+  `plugin_activated` flag in `plugin_init_aurorathemes()` on GLPI 11/12.
+- **Theme precedence, contrast & token parity**: normalize legacy palette IDs inside
+  `ThemeResolver::resolve()`, preserve inherited entity `use_company_colors` tint when a
+  profile rule inherits the entity palette, compute exact WCAG 2.1 contrast crossover in
+  `contrastForeground()`, scope runtime overrides to `:not([data-aurora-hydrated])` with
+  deduplicated `aurora-company` declarations, complete light/dark GLPI surface/timeline
+  tokens in `companySurfaceBlock()` and `renderCompanyScss()`, preserve
+  `--tblr-table-bg: transparent;` in static pre-hydration CSS, align `PaletteRegistry`
+  swatches/defaults with `plugin/palettes/*.scss`, and harden `ThemeInstaller` atomic temp
+  files and orphan `.tmp.*` cleanup.
+
 ## [1.4.2] - 2026-12-21
 
 ### Fixed

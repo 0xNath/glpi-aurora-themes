@@ -77,7 +77,9 @@ final class ThemeResolver
         }, $channels);
 
         $luminance = 0.2126 * $linear[0] + 0.7152 * $linear[1] + 0.0722 * $linear[2];
-        return $luminance > 0.42 ? '#111827' : '#ffffff';
+        $contrastDark = ($luminance + 0.05) / 0.06033;
+        $contrastWhite = 1.05 / ($luminance + 0.05);
+        return $contrastDark >= $contrastWhite ? '#111827' : '#ffffff';
     }
 
     /**
@@ -241,6 +243,7 @@ final class ThemeResolver
         array $entityChain = [],
         ?array $userCustomTheme = null
     ): array {
+        $userExplicitPalette = PaletteRegistry::normalizeLegacyId(trim($userExplicitPalette));
         $globalCompanyMode = ($config['company_base_mode'] ?? 'dark') === 'light' ? 'light' : 'dark';
         $globalCompanyLabel = Settings::companyPaletteLabel(
             is_string($config['company_name'] ?? null) ? $config['company_name'] : ''
@@ -323,12 +326,13 @@ final class ThemeResolver
             $hasProfileCustom = $profileCustomVars !== [];
 
             $effectivePalette = $rulePalette;
+            $entityUseCompany = $entityRule !== null && !empty($entityRule['use_company_colors']);
             if ($effectivePalette === '') {
                 if ($entityPalette !== '') {
                     $effectivePalette = $entityPalette;
                 } elseif ($globalDefault !== '') {
                     $effectivePalette = $globalDefault;
-                } elseif ($useCompany || $hasProfileCustom || $entityCustomVars !== []) {
+                } elseif ($useCompany || $hasProfileCustom || $entityCustomVars !== [] || $entityUseCompany) {
                     $effectivePalette = PaletteRegistry::COMPANY_PALETTE_ID;
                 }
             }
@@ -336,6 +340,8 @@ final class ThemeResolver
             if ($effectivePalette !== '') {
                 $mergedVars = [];
                 if ($effectivePalette === PaletteRegistry::COMPANY_PALETTE_ID || $useCompany) {
+                    $mergedVars = $effectiveBrandVars;
+                } elseif ($rulePalette === '' && $entityUseCompany) {
                     $mergedVars = $effectiveBrandVars;
                 } elseif ($rulePalette === '' && $entityCustomVars !== []) {
                     $mergedVars = $entityCustomVars;
@@ -529,18 +535,24 @@ final class ThemeResolver
 {$surfaceBlock}
 
   --tblr-primary: {$primary};
+  --bs-primary: {$primary};
   --tblr-primary-rgb: {$primaryRgb};
+  --bs-primary-rgb: {$primaryRgb};
   --tblr-primary-fg: {$primaryFg};
   --tblr-primary-lt: rgba({$primaryRgb}, 0.15);
   --tblr-link-color: {$secondary};
+  --bs-link-color: {$secondary};
   --tblr-link-color-rgb: {$secondaryRgb};
   --tblr-link-hover-color: {$primary};
+  --bs-link-hover-color: {$primary};
 
   --glpi-mainmenu-bg: {$sidebarBg};
   --glpi-mainmenu-fg: {$sidebarFg};
   --glpi-mainmenu-fg-muted: rgba({$sidebarFgRgb}, 0.78);
   --glpi-mainmenu-active-bg: rgba({$primaryRgb}, 0.18);
   --glpi-mainmenu-active-fg: {$primary};
+  --glpi-badge-bg: rgba({$primaryRgb}, 0.2);
+  --glpi-badge-fg: {$primary};
   --glpi-helpdesk-header: {$sidebarBg};
   --glpi-illustrations-gradient-2: {$secondary};
   --glpi-illustrations-gradient-3: {$primary};
@@ -568,25 +580,22 @@ SCSS;
         $palette = is_string($resolved['palette'] ?? null) ? trim($resolved['palette']) : '';
         $source = is_string($resolved['source'] ?? null) ? trim($resolved['source']) : 'none';
 
-        $mergedBrand = $companyVars;
-        if ($palette === PaletteRegistry::COMPANY_PALETTE_ID && $cssVars !== []) {
-            $mergedBrand = array_merge($mergedBrand, $cssVars);
-        }
-
+        // Build the unscoped aurora-company rule strictly from global/entity $companyVars
+        // (never profile or user_custom overrides) and deduplicate every CSS property.
         $primary = self::sanitizeHex(
-            (string) ($mergedBrand['--tblr-primary'] ?? ''),
+            (string) ($companyVars['--tblr-primary'] ?? ''),
             Settings::DEFAULTS['company_primary']
         );
         $secondary = self::sanitizeHex(
-            (string) ($mergedBrand['--tblr-link-color'] ?? ''),
+            (string) ($companyVars['--tblr-link-color'] ?? ''),
             Settings::DEFAULTS['company_secondary']
         );
         $sidebarBg = self::sanitizeHex(
-            (string) ($mergedBrand['--glpi-mainmenu-bg'] ?? ''),
+            (string) ($companyVars['--glpi-mainmenu-bg'] ?? ''),
             Settings::DEFAULTS['company_sidebar_bg']
         );
         $sidebarFg = self::sanitizeHex(
-            (string) ($mergedBrand['--glpi-mainmenu-fg'] ?? ''),
+            (string) ($companyVars['--glpi-mainmenu-fg'] ?? ''),
             Settings::DEFAULTS['company_sidebar_fg']
         );
 
@@ -596,39 +605,57 @@ SCSS;
         $primaryFg = self::contrastForeground($primary);
         $bodySwatch = $isCompanyDark ? '#111827' : '#f4f6fa';
 
-        $companySurface = self::companySurfaceBlock($isCompanyDark, $primary, $primaryRgb);
-        $companyBrandDecls = implode("\n", [
-            "  --glpi-palette-color-1: {$sidebarBg};",
-            "  --glpi-palette-color-2: {$bodySwatch};",
-            "  --glpi-palette-color-3: {$primary};",
-            "  --glpi-palette-color-4: {$secondary};",
-            $companySurface,
-            "  --tblr-primary: {$primary};",
-            "  --bs-primary: {$primary};",
-            "  --tblr-primary-rgb: {$primaryRgb};",
-            "  --bs-primary-rgb: {$primaryRgb};",
-            "  --tblr-primary-fg: {$primaryFg};",
-            "  --tblr-primary-lt: rgba({$primaryRgb}, 0.15);",
-            "  --tblr-link-color: {$secondary};",
-            "  --bs-link-color: {$secondary};",
-            "  --tblr-link-color-rgb: {$secondaryRgb};",
-            "  --tblr-link-hover-color: {$primary};",
-            "  --bs-link-hover-color: {$primary};",
-            "  --glpi-mainmenu-bg: {$sidebarBg};",
-            "  --glpi-mainmenu-fg: {$sidebarFg};",
-            "  --glpi-mainmenu-fg-muted: rgba({$sidebarFgRgb}, 0.78);",
-            "  --glpi-mainmenu-active-bg: rgba({$primaryRgb}, 0.18);",
-            "  --glpi-mainmenu-active-fg: {$primary};",
-            "  --glpi-badge-bg: rgba({$primaryRgb}, 0.2);",
-            "  --glpi-badge-fg: {$primary};",
-            "  --glpi-helpdesk-header: {$sidebarBg};",
-            "  --glpi-illustrations-gradient-2: {$secondary};",
-            "  --glpi-illustrations-gradient-3: {$primary};",
-            "  --aurora-glow: rgba({$primaryRgb}, 0.24);",
-            "  --aurora-scrollbar-track: {$sidebarBg};",
+        $brandMap = [];
+        $brandSchemeLine = $isCompanyDark ? 'color-scheme: dark;' : 'color-scheme: light;';
+        $parseDecls = static function (string $block) use (&$brandSchemeLine): array {
+            $map = [];
+            foreach (preg_split('/\R/', $block) ?: [] as $line) {
+                $trimmed = trim($line);
+                if (preg_match('/^(color-scheme\s*:\s*(?:dark|light))\s*;$/', $trimmed, $m) === 1) {
+                    $brandSchemeLine = $m[1] . ';';
+                } elseif (preg_match('/^(--[a-z0-9-]+)\s*:\s*([^;]+)\s*;$/', $trimmed, $m) === 1) {
+                    $prop = $m[1];
+                    $val = trim($m[2]);
+                    if (self::isSafeCssDeclaration($prop, $val)) {
+                        $map[$prop] = $val;
+                    }
+                }
+            }
+            return $map;
+        };
+
+        $surfaceMap = $parseDecls(self::companySurfaceBlock($isCompanyDark, $primary, $primaryRgb));
+        $brandMap = array_merge($surfaceMap, [
+            '--glpi-palette-color-1'         => $sidebarBg,
+            '--glpi-palette-color-2'         => $bodySwatch,
+            '--glpi-palette-color-3'         => $primary,
+            '--glpi-palette-color-4'         => $secondary,
+            '--tblr-primary'                 => $primary,
+            '--bs-primary'                   => $primary,
+            '--tblr-primary-rgb'             => $primaryRgb,
+            '--bs-primary-rgb'               => $primaryRgb,
+            '--tblr-primary-fg'              => $primaryFg,
+            '--tblr-primary-lt'              => "rgba({$primaryRgb}, 0.15)",
+            '--tblr-link-color'              => $secondary,
+            '--bs-link-color'                => $secondary,
+            '--tblr-link-color-rgb'          => $secondaryRgb,
+            '--tblr-link-hover-color'        => $primary,
+            '--bs-link-hover-color'          => $primary,
+            '--glpi-mainmenu-bg'             => $sidebarBg,
+            '--glpi-mainmenu-fg'             => $sidebarFg,
+            '--glpi-mainmenu-fg-muted'       => "rgba({$sidebarFgRgb}, 0.78)",
+            '--glpi-mainmenu-active-bg'      => "rgba({$primaryRgb}, 0.18)",
+            '--glpi-mainmenu-active-fg'      => $primary,
+            '--glpi-badge-bg'                => "rgba({$primaryRgb}, 0.2)",
+            '--glpi-badge-fg'                => $primary,
+            '--glpi-helpdesk-header'         => $sidebarBg,
+            '--glpi-illustrations-gradient-2' => $secondary,
+            '--glpi-illustrations-gradient-3' => $primary,
+            '--aurora-glow'                  => "rgba({$primaryRgb}, 0.24)",
+            '--aurora-scrollbar-track'       => $sidebarBg,
         ]);
 
-        foreach ($mergedBrand as $prop => $val) {
+        foreach ($companyVars as $prop => $val) {
             if (!is_string($prop) || !is_string($val)) {
                 continue;
             }
@@ -636,34 +663,54 @@ SCSS;
             if (!self::isSafeCssDeclaration($prop, $cleanVal)) {
                 continue;
             }
-            $companyBrandDecls .= "\n  {$prop}: {$cleanVal};";
+            if (in_array($prop, ['--tblr-link-hover-color', '--bs-link-hover-color', '--glpi-badge-fg', '--glpi-badge-bg'], true)) {
+                continue;
+            }
+            $brandMap[$prop] = $cleanVal;
         }
+
+        $formatDeclMap = static function (array $map, ?string $scheme = null): string {
+            $lines = [];
+            if ($scheme !== null && $scheme !== '') {
+                $lines[] = "  {$scheme}";
+            }
+            foreach ($map as $prop => $val) {
+                $lines[] = "  {$prop}: {$val};";
+            }
+            return implode("\n", $lines);
+        };
+
+        $companyBrandDecls = $formatDeclMap($brandMap, $brandSchemeLine);
 
         $out = "/* Aurora Themes runtime palette CSS */\n";
         $out .= "html:root[data-glpi-theme=\"aurora-company\"] {\n{$companyBrandDecls}\n}\n";
 
-        $safeVarLines = [];
+        $safeVarMap = [];
         foreach ($cssVars as $prop => $val) {
             if (!is_string($prop) || !is_string($val)) {
                 continue;
             }
             $cleanVal = trim($val);
             if (self::isSafeCssDeclaration($prop, $cleanVal)) {
-                $safeVarLines[] = "  {$prop}: {$cleanVal};";
+                $safeVarMap[$prop] = $cleanVal;
             }
         }
 
         if ($source === 'user_custom' && $palette !== '' && PaletteRegistry::isValid($palette, false)) {
-            if ($safeVarLines !== []) {
-                $overrideCss = implode("\n", $safeVarLines);
+            if ($safeVarMap !== []) {
+                $overrideCss = $formatDeclMap($safeVarMap);
                 $out .= "\nhtml:root[data-glpi-theme=\"{$palette}\"]:not([data-aurora-hydrated]) {\n{$overrideCss}\n}\n";
             }
 
             if ($palette === PaletteRegistry::COMPANY_PALETTE_ID) {
-                $preHydratedBody = trim($companyBrandDecls . ($safeVarLines !== [] ? "\n" . implode("\n", $safeVarLines) : ''));
+                $preHydratedBody = $formatDeclMap(array_merge($brandMap, $safeVarMap), $brandSchemeLine);
             } else {
-                $staticDecls = self::extractStaticPaletteBlock($palette, $palettesDir);
-                $preHydratedBody = trim($staticDecls . ($safeVarLines !== [] ? "\n" . implode("\n", $safeVarLines) : ''));
+                $staticBlock = self::extractStaticPaletteBlock($palette, $palettesDir);
+                $staticScheme = str_contains($staticBlock, 'color-scheme: light;')
+                    ? 'color-scheme: light;'
+                    : (str_contains($staticBlock, 'color-scheme: dark;') ? 'color-scheme: dark;' : null);
+                $staticMap = $parseDecls($staticBlock);
+                $preHydratedBody = $formatDeclMap(array_merge($staticMap, $safeVarMap), $staticScheme);
             }
             if ($preHydratedBody !== '') {
                 $out .= "\nhtml:root:not([data-aurora-hydrated]) {\n{$preHydratedBody}\n}\n";
@@ -671,12 +718,12 @@ SCSS;
         } else {
             if (
                 $palette !== ''
-                && $palette !== PaletteRegistry::COMPANY_PALETTE_ID
+                && $source !== 'user'
                 && PaletteRegistry::isValid($palette, false)
-                && $safeVarLines !== []
+                && $safeVarMap !== []
             ) {
-                $out .= "\nhtml:root[data-glpi-theme=\"{$palette}\"] {\n"
-                    . implode("\n", $safeVarLines)
+                $out .= "\nhtml:root[data-glpi-theme=\"{$palette}\"]:not([data-aurora-hydrated]) {\n"
+                    . $formatDeclMap($safeVarMap)
                     . "\n}\n";
             }
 
@@ -684,12 +731,19 @@ SCSS;
             // the exact palette renders on first paint before footer JS hydrates <html>.
             if ($palette !== '' && $source !== 'user' && PaletteRegistry::isValid($palette, false)) {
                 if ($palette === PaletteRegistry::COMPANY_PALETTE_ID) {
-                    $out .= "\nhtml:root:not([data-aurora-hydrated]) {\n{$companyBrandDecls}\n}\n";
+                    $preHydratedBody = $formatDeclMap(array_merge($brandMap, $safeVarMap), $brandSchemeLine);
+                    $out .= "\nhtml:root:not([data-aurora-hydrated]) {\n{$preHydratedBody}\n}\n";
                 } else {
-                    $staticDecls = self::extractStaticPaletteBlock($palette, $palettesDir);
-                    $combined = trim($staticDecls . ($safeVarLines !== [] ? "\n" . implode("\n", $safeVarLines) : ''));
-                    if ($combined !== '') {
-                        $out .= "\nhtml:root:not([data-aurora-hydrated]) {\n{$combined}\n}\n";
+                    $staticBlock = self::extractStaticPaletteBlock($palette, $palettesDir);
+                    $staticScheme = str_contains($staticBlock, 'color-scheme: light;')
+                        ? 'color-scheme: light;'
+                        : (str_contains($staticBlock, 'color-scheme: dark;') ? 'color-scheme: dark;' : null);
+                    $staticMap = $parseDecls($staticBlock);
+                    $combinedMap = array_merge($staticMap, $safeVarMap);
+                    if ($combinedMap !== []) {
+                        $out .= "\nhtml:root:not([data-aurora-hydrated]) {\n"
+                            . $formatDeclMap($combinedMap, $staticScheme)
+                            . "\n}\n";
                     }
                 }
             }
@@ -774,15 +828,33 @@ SCSS;
   --tblr-info-rgb: 56, 189, 248;
   --tblr-warning: #fbbf24;
   --tblr-warning-rgb: 251, 191, 36;
+  --tblr-code-color: #93c5fd;
   --tblr-danger: #f87171;
   --tblr-danger-rgb: 248, 113, 113;
+  --glpi-search-bg: #111827;
+  --glpi-search-fg: #f1f5f9;
+  --glpi-search-border-color: #475569;
   --glpi-tabs-bg: #151c29;
   --glpi-tabs-fg: #c5d1e3;
+  --glpi-tabs-border-color: #334155;
   --glpi-tabs-active-bg: #263146;
   --glpi-tabs-active-fg: #ffffff;
+  --glpi-itil-secondary-bg: #151c29;
+  --glpi-timeline-itil-content-bg: #1b2d28;
+  --glpi-timeline-itil-content-fg: #c6f6d5;
   --glpi-timeline-fup-bg: #202a3d;
   --glpi-timeline-fup-fg: #f1f5f9;
   --glpi-timeline-fup-border-color: #334155;
+  --glpi-timeline-task-bg: #2e2618;
+  --glpi-timeline-task-fg: #fef08a;
+  --glpi-timeline-solution-bg: #1a2d3d;
+  --glpi-timeline-solution-fg: #bae6fd;
+  --glpi-timeline-document-bg: #183029;
+  --glpi-timeline-document-fg: #99f6e4;
+  --glpi-timeline-badge-bg: rgba(241, 245, 249, 0.12);
+  --glpi-timeline-badge-fg: #f1f5f9;
+  --glpi-helpdesk-tiles-section-bg: #111827;
+  --glpi-helpdesk-tabs-section-bg: #0f172a;
   --aurora-surface-elevated: #243045;
   --aurora-th-bg: #171f2e;
   --aurora-th-fg: #d4deed;
@@ -848,15 +920,33 @@ SCSS;
   --tblr-info-rgb: 3, 105, 161;
   --tblr-warning: #b45309;
   --tblr-warning-rgb: 180, 83, 9;
+  --tblr-code-color: #be185d;
   --tblr-danger: #dc2626;
   --tblr-danger-rgb: 220, 38, 38;
+  --glpi-search-bg: #f8fafc;
+  --glpi-search-fg: #1e293b;
+  --glpi-search-border-color: #cbd5e1;
   --glpi-tabs-bg: #eef2f7;
   --glpi-tabs-fg: #475569;
+  --glpi-tabs-border-color: #d1d5db;
   --glpi-tabs-active-bg: #ffffff;
   --glpi-tabs-active-fg: #0f172a;
+  --glpi-itil-secondary-bg: #f8fafc;
+  --glpi-timeline-itil-content-bg: #e6f6ec;
+  --glpi-timeline-itil-content-fg: #14532d;
   --glpi-timeline-fup-bg: #f8fafc;
   --glpi-timeline-fup-fg: #1e293b;
   --glpi-timeline-fup-border-color: #d1d5db;
+  --glpi-timeline-task-bg: #fef3c7;
+  --glpi-timeline-task-fg: #78350f;
+  --glpi-timeline-solution-bg: #e0f2fe;
+  --glpi-timeline-solution-fg: #0c4a6e;
+  --glpi-timeline-document-bg: #dcfce7;
+  --glpi-timeline-document-fg: #166534;
+  --glpi-timeline-badge-bg: rgba(30, 41, 59, 0.08);
+  --glpi-timeline-badge-fg: #1e293b;
+  --glpi-helpdesk-tiles-section-bg: #f4f6fa;
+  --glpi-helpdesk-tabs-section-bg: #eef2f7;
   --aurora-surface-elevated: #ffffff;
   --aurora-th-bg: #f1f5f9;
   --aurora-th-fg: #334155;
@@ -871,7 +961,7 @@ SCSS;
     private static function isSafeCssDeclaration(string $prop, string $value): bool
     {
         return preg_match('/^--(tblr|bs|glpi|aurora)-[a-z0-9-]+$/', $prop) === 1
-            && preg_match('/^(#[0-9a-fA-F]{6}|\d{1,3},\s*\d{1,3},\s*\d{1,3}|rgba\(\d{1,3},\s*\d{1,3},\s*\d{1,3},\s*0?\.\d+\))$/', $value) === 1;
+            && preg_match('/^(transparent|#[0-9a-fA-F]{6}|\d{1,3},\s*\d{1,3},\s*\d{1,3}|rgba\(\d{1,3},\s*\d{1,3},\s*\d{1,3},\s*0?\.\d+\))$/', $value) === 1;
     }
 
     private static function extractStaticPaletteBlock(string $paletteId, ?string $palettesDir = null): string

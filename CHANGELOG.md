@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-26
+
 ### Security
 - **Endpoint authorization & CSRF hardening**: enforce `POST` (HTTP 405 otherwise) on
   `front/preference.form.php`, `front/entity.form.php`, and `front/profile.form.php`;

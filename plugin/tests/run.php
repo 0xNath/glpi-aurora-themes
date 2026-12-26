@@ -1634,5 +1634,101 @@ assertTrue(
     'Tab classes must enforce READ rights and entity access in displayTabContentForItem()'
 );
 
+// 23. Lifecycle, theme precedence, WCAG contrast crossover, and CSS token parity checks
+assertSame('#111827', ThemeResolver::contrastForeground('#bd93f9'), 'Dracula purple requires dark foreground per WCAG 2.1');
+assertSame('#111827', ThemeResolver::contrastForeground('#7aa2f7'), 'Tokyo Night blue requires dark foreground per WCAG 2.1');
+assertSame('#111827', ThemeResolver::contrastForeground('#3b82f6'), 'Default blue #3b82f6 has higher contrast with dark #111827 text');
+
+$entityTintResolved = ThemeResolver::resolve('', 4, [
+    'company_primary'    => '#0f62fe',
+    'company_secondary'  => '#0043ce',
+    'company_sidebar_bg' => '#161616',
+    'company_sidebar_fg' => '#f4f4f4',
+    'profile_rules'      => [
+        4 => ['palette' => '', 'use_company_colors' => false, 'primary' => '', 'secondary' => '', 'sidebar_bg' => '', 'sidebar_fg' => ''],
+    ],
+    'entity_rules'       => [
+        5 => ['palette' => 'aurora-nord', 'brand_name' => '', 'base_mode' => '', 'use_company_colors' => true, 'primary' => '', 'secondary' => '', 'sidebar_bg' => '', 'sidebar_fg' => ''],
+    ],
+], [5, 0]);
+assertSame('aurora-nord', $entityTintResolved['palette'], 'Profile inheriting empty palette adopts entity palette');
+assertSame('#0f62fe', $entityTintResolved['css_vars']['--tblr-primary'] ?? '', 'Profile inheriting entity palette preserves entity use_company_colors tint');
+
+$legacyUserResolved = ThemeResolver::resolve('aurora-catppuccin-mocha', 0, []);
+assertSame('aurora-mocha', $legacyUserResolved['palette'], 'ThemeResolver::resolve normalizes legacy aurora-catppuccin-mocha ID');
+assertTrue($legacyUserResolved['dark'], 'Normalized legacy dark palette reports dark = true');
+
+$profileStaticTint = ThemeResolver::resolve('', 4, [
+    'company_primary' => '#e11d48',
+    'profile_rules'   => [
+        4 => ['palette' => 'aurora-latte', 'use_company_colors' => true, 'primary' => '', 'secondary' => '', 'sidebar_bg' => '', 'sidebar_fg' => ''],
+    ],
+]);
+$profileStaticCss = ThemeResolver::renderRuntimeCss($profileStaticTint, $palettesDir);
+assertTrue(
+    str_contains($profileStaticCss, 'html:root[data-glpi-theme="aurora-latte"]:not([data-aurora-hydrated])')
+    && !str_contains($profileStaticCss, "\nhtml:root[data-glpi-theme=\"aurora-latte\"] {\n")
+    && str_contains($profileStaticCss, '--tblr-table-bg: transparent;'),
+    'renderRuntimeCss must scope profile static-palette overrides to :not([data-aurora-hydrated]) and preserve --tblr-table-bg: transparent;'
+);
+
+$profileCompanyOverride = ThemeResolver::resolve('', 4, [
+    'company_primary' => '#2563eb',
+    'profile_rules'   => [
+        4 => ['palette' => 'aurora-company', 'use_company_colors' => false, 'primary' => '#ec4899', 'secondary' => '', 'sidebar_bg' => '', 'sidebar_fg' => ''],
+    ],
+]);
+$profileCompanyCss = ThemeResolver::renderRuntimeCss($profileCompanyOverride, $palettesDir);
+if (preg_match('/html:root\[data-glpi-theme="aurora-company"\]\s*\{([^}]*)\}/', $profileCompanyCss, $m) === 1) {
+    assertTrue(
+        !str_contains($m[1], '#ec4899'),
+        'Unscoped aurora-company rule must never leak profile override colors'
+    );
+    preg_match_all('/^\s*(--[a-z0-9-]+)\s*:/m', $m[1], $propMatches);
+    $dups = array_diff_assoc($propMatches[1], array_unique($propMatches[1]));
+    assertSame([], array_values($dups), 'Unscoped aurora-company rule must emit zero duplicate CSS properties');
+} else {
+    assertTrue(false, 'renderRuntimeCss must emit html:root[data-glpi-theme="aurora-company"] block');
+}
+
+$lightCompanyScssCheck = ThemeResolver::renderCompanyScss([
+    'company_name'       => 'Light Corp',
+    'company_base_mode'  => 'light',
+    'company_primary'    => '#2563eb',
+    'company_secondary'  => '#0ea5e9',
+    'company_sidebar_bg' => '#0f172a',
+    'company_sidebar_fg' => '#f8fafc',
+]);
+foreach (['--glpi-helpdesk-tiles-section-bg:', '--glpi-timeline-document-bg:', '--tblr-code-color:', '--bs-primary:'] as $token) {
+    assertTrue(str_contains($lightCompanyScssCheck, $token), "renderCompanyScss light mode must emit {$token}");
+}
+
+$orphanDir = sys_get_temp_dir() . '/aurora-orphan-test-' . bin2hex(random_bytes(4));
+mkdir($orphanDir, 0700, true);
+file_put_contents($orphanDir . '/.aurora-mocha.scss.tmp.1234', 'partial');
+file_put_contents($orphanDir . '/custom.scss', 'keep');
+$orphanInstaller = new ThemeInstaller($palettesDir, $orphanDir);
+$orphanInstaller->uninstall();
+assertTrue(!is_file($orphanDir . '/.aurora-mocha.scss.tmp.1234'), 'ThemeInstaller::uninstall must remove orphaned .aurora-*.scss.tmp.* files');
+assertTrue(is_file($orphanDir . '/custom.scss'), 'ThemeInstaller::uninstall must preserve non-Aurora custom.scss');
+@unlink($orphanDir . '/custom.scss');
+@rmdir($orphanDir);
+
+$settingsSrcCheck = (string) file_get_contents(dirname(__DIR__) . '/src/Settings.php');
+$hookSrcCheck = (string) file_get_contents(dirname(__DIR__) . '/hook.php');
+$setupSrcCheck = (string) file_get_contents(dirname(__DIR__) . '/setup.php');
+assertTrue(
+    str_contains($settingsSrcCheck, 'private static bool $suspending = false;')
+    && str_contains($settingsSrcCheck, 'self::$suspending = true;')
+    && str_contains($settingsSrcCheck, 'if (self::$suspending'),
+    'Settings.php must guard palette transition tracking during suspendAuroraPalettes()'
+);
+assertTrue(
+    str_contains($setupSrcCheck, "Settings::get('plugin_activated') !== '1'")
+    && str_contains($hookSrcCheck, 'Settings::setPluginActivated(true);')
+    && str_contains($hookSrcCheck, '$oldState === \\Plugin::ACTIVATED && $newState !== \\Plugin::ACTIVATED'),
+    'setup.php and hook.php must track plugin_activated flag and handle all deactivation state transitions'
+);
+
 echo "Aurora Themes PHP tests: {$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

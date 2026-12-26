@@ -84,14 +84,34 @@ final class Settings
         'list_sort_tables'           => '0',
         'last_native_global_palette' => '',
         'last_aurora_global_palette' => '',
+        'plugin_activated'           => '',
     ];
 
     /** @var array<string, string>|null */
     private static ?array $cache = null;
 
+    private static bool $suspending = false;
+
     public static function reset(): void
     {
         self::$cache = null;
+    }
+
+    /**
+     * Persist whether Aurora Themes has completed activation in this GLPI instance.
+     */
+    public static function setPluginActivated(bool $activated): bool
+    {
+        if (!class_exists(\Config::class)) {
+            return false;
+        }
+        try {
+            \Config::setConfigurationValues(self::CONTEXT, ['plugin_activated' => $activated ? '1' : '0']);
+            self::reset();
+            return true;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /**
@@ -155,7 +175,12 @@ final class Settings
      *         secondary: string,
      *         sidebar_bg: string,
      *         sidebar_fg: string
-     *     }>
+     *     }>,
+     *     list_sort_enabled: bool,
+     *     default_list_sort: string,
+     *     list_sort_menus: bool,
+     *     list_sort_cards: bool,
+     *     list_sort_tables: bool
      * }
      */
     public static function structured(): array
@@ -183,8 +208,8 @@ final class Settings
             'list_sort_enabled'      => $raw['list_sort_enabled'] === '1',
             'default_list_sort'      => $defaultListSort,
             'list_sort_menus'        => $raw['list_sort_menus'] !== '0',
-            'list_sort_cards'        => $raw['list_sort_cards'] !== '0',
-            'list_sort_tables'       => $raw['list_sort_tables'] !== '0',
+            'list_sort_cards'        => false,
+            'list_sort_tables'       => false,
         ];
     }
 
@@ -938,7 +963,7 @@ final class Settings
      */
     public static function recordUserPaletteTransition(int $userId, string $oldPalette, string $newPalette): void
     {
-        if ($userId <= 0) {
+        if (self::$suspending || $userId <= 0) {
             return;
         }
 
@@ -960,7 +985,7 @@ final class Settings
      */
     public static function recordGlobalPaletteTransition(string $oldPalette, string $newPalette): void
     {
-        if (!class_exists(\Config::class)) {
+        if (self::$suspending || !class_exists(\Config::class)) {
             return;
         }
 
@@ -1059,6 +1084,7 @@ final class Settings
         $globalRestored = false;
         $restoredGlobalPalette = '';
 
+        self::$suspending = true;
         try {
             // 1. Save & restore global core/palette if it currently points to an Aurora palette.
             if (class_exists(\Config::class)) {
@@ -1143,6 +1169,8 @@ final class Settings
             }
         } catch (\Throwable) {
             // Fail open: never block plugin deactivation or uninstallation.
+        } finally {
+            self::$suspending = false;
         }
 
         return [

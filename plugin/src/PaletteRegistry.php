@@ -74,7 +74,7 @@ final class PaletteRegistry
                 'dark'        => true,
                 'dynamic'     => false,
                 'description' => 'Deep indigo night palette inspired by neon-lit Tokyo streets',
-                'swatches'    => ['#1a1b26', '#24283b', '#7aa2f7', '#bb9af7'],
+                'swatches'    => ['#12131d', '#1e2132', '#7aa2f7', '#bb9af7'],
                 'file'        => 'aurora-tokyo-night.scss',
             ],
             'aurora-nord' => [
@@ -83,7 +83,7 @@ final class PaletteRegistry
                 'dark'        => true,
                 'dynamic'     => false,
                 'description' => 'Arctic, north-bluish polar night palette with crisp frost accents',
-                'swatches'    => ['#2e3440', '#3b4252', '#88c0d0', '#81a1c1'],
+                'swatches'    => ['#1e222b', '#2e3440', '#88c0d0', '#8fbcbb'],
                 'file'        => 'aurora-nord.scss',
             ],
             'aurora-dracula' => [
@@ -92,7 +92,7 @@ final class PaletteRegistry
                 'dark'        => true,
                 'dynamic'     => false,
                 'description' => 'Iconic high-contrast dark theme with vivid purple, pink, and cyan accents',
-                'swatches'    => ['#282a36', '#44475a', '#bd93f9', '#ff79c6'],
+                'swatches'    => ['#191a24', '#282a36', '#bd93f9', '#ff79c6'],
                 'file'        => 'aurora-dracula.scss',
             ],
         ];
@@ -237,13 +237,13 @@ final class PaletteRegistry
                 'primary'    => '#7c3aed',
                 'secondary'  => '#1d4ed8',
                 'sidebar_bg' => '#e6e9f2',
-                'sidebar_fg' => '#1e293b',
+                'sidebar_fg' => '#282a3e',
             ],
             'aurora-tokyo-night' => [
                 'primary'    => '#7aa2f7',
-                'secondary'  => '#bb9af7',
+                'secondary'  => '#7dcfff',
                 'sidebar_bg' => '#12131d',
-                'sidebar_fg' => '#e2e8f8',
+                'sidebar_fg' => '#dce3ff',
             ],
             'aurora-nord' => [
                 'primary'    => '#88c0d0',
@@ -253,7 +253,7 @@ final class PaletteRegistry
             ],
             'aurora-dracula' => [
                 'primary'    => '#bd93f9',
-                'secondary'  => '#ff79c6',
+                'secondary'  => '#8be9fd',
                 'sidebar_bg' => '#191a24',
                 'sidebar_fg' => '#f8f8f2',
             ],

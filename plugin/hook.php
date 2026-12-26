@@ -84,6 +84,7 @@ function plugin_aurorathemes_activate(): void
 
         // Re-apply saved Aurora palettes (updating native backups if changed while disabled).
         Settings::resumeAuroraPalettes();
+        Settings::setPluginActivated(true);
     } catch (\Throwable $e) {
         if (class_exists(\Toolbox::class) && method_exists(\Toolbox::class, 'logInFile')) {
             \Toolbox::logInFile('aurorathemes', 'activate warning: ' . $e->getMessage() . "\n");
@@ -105,6 +106,7 @@ function plugin_aurorathemes_deactivate(): void
 
         // Save each user's current Aurora palette and restore their last native GLPI theme.
         Settings::suspendAuroraPalettes();
+        Settings::setPluginActivated(false);
     } catch (\Throwable $e) {
         if (class_exists(\Toolbox::class) && method_exists(\Toolbox::class, 'logInFile')) {
             \Toolbox::logInFile('aurorathemes', 'deactivate warning: ' . $e->getMessage() . "\n");
@@ -123,6 +125,7 @@ function plugin_aurorathemes_uninstall(): bool
         // (and global core/palette + active session). Stored preferences in glpi_configs
         // are intentionally preserved so reinstalling restores users' Aurora preferences.
         Settings::suspendAuroraPalettes();
+        Settings::setPluginActivated(false);
         Settings::reset();
         plugin_aurorathemes_lifecycle_guard('');
     } catch (\Throwable $e) {
@@ -155,7 +158,7 @@ function plugin_aurorathemes_pre_plugin_update(\CommonDBTM $item): void
         if ($oldState === $newState) {
             return;
         }
-        if ($newState === \Plugin::NOTACTIVATED) {
+        if ($oldState === \Plugin::ACTIVATED && $newState !== \Plugin::ACTIVATED) {
             plugin_aurorathemes_deactivate();
         } elseif ($newState === \Plugin::ACTIVATED) {
             plugin_aurorathemes_activate();

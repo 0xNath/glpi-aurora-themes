@@ -32,18 +32,25 @@ automatic website brand color extraction, and smooth micro-interactions for GLPI
   GLPI entity with automatic parent-entity inheritance, directly in **Administration > Profiles**
   and **Administration > Entities** or from the central plugin config page.
 - **User preference always wins**: a user's personal choice (*My Settings > Personalization*
-  or the topbar quick-switcher) always overrides profile, entity, and global defaults, with
-  one-click reset back to the active profile or entity default.
-- **Smooth micro-interactions**: GPU-composited transitions for cards, buttons, navigation
-  icons, modals, dropdowns, tables, and form focus rings, respecting
-  `prefers-reduced-motion: reduce` and an individual per-user toggle.
-- **Aesthetic client-side list sorting (opt-in)**: disabled by default in both global
+  or the GLPI user-menu quick-switcher, automatically hidden inside GLPI modals and popups)
+  always overrides profile, entity, and global defaults, with one-click reset back to the
+  active profile or entity default.
+- **Per-user custom theme builder**: users can craft a personal palette (`aurora-custom`)
+  under **My Settings > Aurora Themes** (or **Administration > Users > Aurora Themes**) on
+  top of any Aurora base theme, customizing primary, secondary/link, and sidebar colors
+  with a live preview and one-click **Load base colors** helper.
+- **Smooth micro-interactions**: GPU-composited transitions scoped to Aurora themes for
+  cards, buttons, navigation icons, modals, dropdowns, tables, and form focus rings,
+  respecting `prefers-reduced-motion: reduce` and an individual per-user toggle (without
+  freezing GLPI loading spinners).
+- **Aesthetic client-side menu sorting (opt-in)**: disabled by default in both global
   (**Setup > Plugins > Aurora Themes**) and user preferences (**My Settings > Aurora
   Themes**). Once enabled globally and opted into by a user, visually reorders GLPI
-  navigation menus (horizontal & vertical), multi-column submenus, card grids, and
-  non-form list tables by **Alphabetical (A -> Z)**, **Reverse (Z -> A)**, **Most used
-  first**, or **Recently used first** (click counts stored strictly locally in
-  `localStorage`), 100 % reversible back to **GLPI Default**.
+  navigation menus only (horizontal & vertical bars and multi-column submenus — never
+  data tables like Tickets/Assets, dashboards, cards, forms, or user menus) by
+  **Alphabetical (A -> Z)**, **Reverse (Z -> A)**, **Most used first**, or **Recently
+  used first** (click counts stored strictly locally in `localStorage`), 100 % reversible
+  back to **GLPI Default**.
 
 ## Included palettes
 
@@ -101,11 +108,15 @@ flowchart LR
 You need GLPI 11 or 12 and PHP ≥ 8.2. The project never writes system configuration
 (web server vhosts, systemd units, or `/etc`).
 
-1. Copy `plugin/` into your GLPI installation's `plugins/aurorathemes` directory:
+1. Extract the release tarball (`aurorathemes-<version>.tar.gz`) or copy `plugin/` into
+   your GLPI `plugins/` or `marketplace/` directory (for example
+   `/var/lib/GLPI/marketplace/aurorathemes`):
    ```bash
+   tar -xzf aurorathemes-<version>.tar.gz -C /path/to/glpi/marketplace/
+   # or from a checkout:
    cp -r plugin /path/to/glpi/plugins/aurorathemes
    ```
-   *(Ensure the web server user can read `plugins/aurorathemes` and write to GLPI's
+   *(Ensure the web server user can read the plugin directory and write to GLPI's
    `files/_themes/` directory for native SCSS registration.)*
 
 2. Install and activate the plugin via GLPI CLI or **Setup > Plugins**:
